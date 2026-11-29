@@ -16,6 +16,7 @@ import { captureUncaught } from "./telemetry";
 import { PadHints } from "./pad-hints";
 import { onBackButtonPress } from "@tauri-apps/api/app";
 import { goBack, startSpatialNavigation } from "./spatial";
+import { startSelectLists } from "./select-picker";
 import { native } from "./native";
 import { ErrorBoundary, errorText } from "./boundary";
 import { showTheme, systemTheme } from "./theme";
@@ -25,6 +26,8 @@ import { boxZoom, zoom } from "./zoom";
 
 // Until settings load, the window's own theme (set from them at start, or the system's).
 showTheme(systemTheme());
+// Every dropdown opens Quiver's own list (select-picker.ts), its keys before spatial navigation's.
+startSelectLists();
 startSpatialNavigation();
 startFpsProbe();
 // On CEF the window can't tell when it's in front (gamepad.rs), so controllers go by the page's focus.
@@ -69,8 +72,10 @@ const typing = (el: Element | null) => {
   return !!field && !(field instanceof HTMLInputElement && /^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/.test(field.type));
 };
 // Only a right-click on the selection itself: anywhere else, even with text selected, the engine opens the page's menu.
+// Not on a link in it, where the engine adds the link's own items (Open link in new window, Save link as).
 // The pointer is in the screen's pixels, the selection's boxes in getBoundingClientRect's (zoom.ts).
 const onSelection = (e: MouseEvent) => {
+  if ((e.target as Element | null)?.closest?.("a[href]")) return false;
   const selection = getSelection();
   if (!selection || selection.isCollapsed) return false;
   const s = boxZoom() / zoom();
