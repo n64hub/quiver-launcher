@@ -450,8 +450,8 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     }).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? String(r.status)))));
-  /** A change to what the poll reads (the library, playlists, usage data setting, correction notices). */
-  const write = (path: string, body: unknown) => (changes.current++, call(path, body).finally(() => changes.current++));
+  /** A change to what the poll reads (the library, playlists and their sharing, usage data setting, correction notices), on its way. */
+  const write = <T,>(sent: Promise<T>) => (changes.current++, sent.finally(() => changes.current++));
   const adopt = async (token: string) => {
     await native.secretSet("testToken", token);
     setToken(token);
@@ -497,9 +497,9 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
       await native.secretSet("testToken", null);
       setToken(null);
     },
-    save: (changes) => write("/library/save", { changes }),
+    save: (changes) => write(call("/library/save", { changes })),
     collections,
-    saveCollections: (list) => write("/collections/save", { collections: list.map(toServer) }),
+    saveCollections: (list) => write(call("/collections/save", { collections: list.map(toServer) })),
     async review(r) {
       const response = await fetch(base + "/reviews", {
         method: "POST",
@@ -520,22 +520,24 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
     ownCorrection: (entryId) => (token ? call("/corrections/own", { entryId }).catch(() => null) : Promise.resolve(null)),
     async markCorrectionsSeen(ids) {
       setCorrectionNotices((list) => list?.filter((c) => !ids.includes(c.id)));
-      await write("/corrections/seen", { ids }).catch(() => {});
+      await write(call("/corrections/seen", { ids })).catch(() => {});
     },
     ownReview: (entryId) => (token ? call("/reviews/own", { entryId }) : Promise.resolve(null)),
     async shareList(list) {
-      const response = await fetch(base + "/lists/share", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify(list),
-      });
+      const response = await write(
+        fetch(base + "/lists/share", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify(list),
+        }),
+      );
       if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? i18n._(SHARE_FAILED));
       return (await response.json()).slug;
     },
-    unshareList: (slug) => call("/lists/unshare", { slug }),
+    unshareList: (slug) => write(call("/lists/unshare", { slug })),
     async setAnalytics(enabled) {
       setUser((u) => u && { ...u, analyticsOptOut: enabled ? undefined : true });
-      await write("/analytics", { enabled });
+      await write(call("/analytics", { enabled }));
     },
     cloudSaves: user
       ? {
