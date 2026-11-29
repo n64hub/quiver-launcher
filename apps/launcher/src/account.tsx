@@ -442,7 +442,7 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
   const [correctionNotices, setCorrectionNotices] = useState<OwnCorrection[] | undefined>();
   // The saved session's account has been asked for once.
   const [polled, setPolled] = useState(false);
-  // A poll that started before the usage data setting changed may answer with the old one.
+  // A poll that started before a write, or while it went, may answer with what the write replaced: it's dropped.
   const changes = useRef(0);
   const call = (path: string, body?: unknown) =>
     fetch(base + path, {
@@ -450,6 +450,8 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     }).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? String(r.status)))));
+  /** A change to what the poll reads (the library, playlists, usage data setting, correction notices). */
+  const write = (path: string, body: unknown) => (changes.current++, call(path, body).finally(() => changes.current++));
   const adopt = async (token: string) => {
     await native.secretSet("testToken", token);
     setToken(token);
@@ -495,9 +497,9 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
       await native.secretSet("testToken", null);
       setToken(null);
     },
-    save: (changes) => call("/library/save", { changes }),
+    save: (changes) => write("/library/save", { changes }),
     collections,
-    saveCollections: (list) => call("/collections/save", { collections: list.map(toServer) }),
+    saveCollections: (list) => write("/collections/save", { collections: list.map(toServer) }),
     async review(r) {
       const response = await fetch(base + "/reviews", {
         method: "POST",
@@ -517,11 +519,8 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
     correctionNotices,
     ownCorrection: (entryId) => (token ? call("/corrections/own", { entryId }).catch(() => null) : Promise.resolve(null)),
     async markCorrectionsSeen(ids) {
-      changes.current++;
       setCorrectionNotices((list) => list?.filter((c) => !ids.includes(c.id)));
-      await call("/corrections/seen", { ids })
-        .catch(() => {})
-        .finally(() => changes.current++);
+      await write("/corrections/seen", { ids }).catch(() => {});
     },
     ownReview: (entryId) => (token ? call("/reviews/own", { entryId }) : Promise.resolve(null)),
     async shareList(list) {
@@ -535,9 +534,8 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
     },
     unshareList: (slug) => call("/lists/unshare", { slug }),
     async setAnalytics(enabled) {
-      changes.current++;
       setUser((u) => u && { ...u, analyticsOptOut: enabled ? undefined : true });
-      await call("/analytics", { enabled }).finally(() => changes.current++);
+      await write("/analytics", { enabled });
     },
     cloudSaves: user
       ? {
