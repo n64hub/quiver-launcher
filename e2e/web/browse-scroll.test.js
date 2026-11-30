@@ -17,7 +17,7 @@ before(async () => {
 
 beforeEach(async () => {
   await page.reload();
-  await page.getByRole("button", { name: /^Browse ?\d*$/ }).click();
+  await page.getByRole("button", { name: "Discover" }).first().click();
   await page.locator(".discover .shelf-row article").first().waitFor();
   await page.locator(".more button").waitFor();
 });
@@ -94,4 +94,32 @@ test("asking for the next page doesn't hold the stick's scrolling up", async () 
   });
   assert.ok(asked > 0, "the stick scrolled on to where the next page is asked for");
   assert.ok(between >= 3, `the page kept up while it went to the spinner (${between} messages through in ${Math.round(spinner - asked)} ms)`);
+});
+
+test("the stick carries the focus along to what's on the screen, without asking every control on the page about it", async () => {
+  // From the first shelf's first card, down past the shelves, counting the styles asked of controls on the way.
+  const controls = await page.evaluate(() => {
+    document.querySelector(".discover .shelf-row article .card-open").focus();
+    const at = (window.__hop = { asked: 0, moves: 0 });
+    const style = window.getComputedStyle;
+    window.getComputedStyle = function (el, ...rest) {
+      if (el instanceof HTMLElement && el.matches("button, a[href], [tabindex]")) at.asked++;
+      return style.call(this, el, ...rest);
+    };
+    document.addEventListener("focusin", () => at.moves++);
+    return document.querySelectorAll("button, a[href], [tabindex]").length;
+  });
+  await s.pad("RightStickDown", true);
+  try {
+    await page.waitForFunction(() => window.__hop.moves >= 4, null, { timeout: 15000 });
+  } finally {
+    await s.pad("RightStickDown", false);
+  }
+  const { asked, moves, inSight } = await page.evaluate(() => {
+    const area = document.querySelector(".shell > main").getBoundingClientRect();
+    const r = document.activeElement.getBoundingClientRect();
+    return { ...window.__hop, inSight: r.bottom > area.top && r.top < area.bottom };
+  });
+  assert.ok(inSight, "the focus is on the screen");
+  assert.ok(asked / moves < controls / 4, `${Math.round(asked / moves)} controls asked each time it moved on, of ${controls} on the page`);
 });
