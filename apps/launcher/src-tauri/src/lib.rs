@@ -2881,7 +2881,7 @@ pub fn run() {
         // library). No extensions: Chromium took up KDE's Plasma browser integration and started its two helpers.
         // No Safe Browsing: the page is only ever Quiver's own. No text fragments (#:~:text=), which the launcher
         // never links to: without them Chromium's menu for selected text has no "Copy link to highlight", a link to
-        // the launcher's own page, as no_link_to_highlight drops WebView2's on Windows.
+        // the launcher's own page.
         let cef = tauri_runtime_cef::Cef::default()
             .sandbox(tauri_runtime_cef::SandboxPolicy::Disabled)
             .enable_features(["OverlayScrollbar"])
