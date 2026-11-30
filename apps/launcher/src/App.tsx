@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameMatch, type Os, type Page, type ProjectType } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
@@ -26,7 +26,7 @@ import { useWiderThan } from "./wide";
 import { CorrectionStatusPanel, useReportProblem } from "./correction";
 import { GamePage, GamesSection, gameVersionLabel, type GameLink } from "./game";
 import { WaysToPlay, prefetchWaysToPlay } from "./ways-to-play";
-import { Discover, MoreLikeThis, launcherHero, prefetchBrowse, prefetchMoreLikeThis } from "./discover";
+import { Discover, MoreLikeThis, launcherHero, prefetchBrowse, prefetchMoreLikeThis, type SeeAll } from "./discover";
 import { prefetchApp, prefetchGame, prefetchReviews } from "./app-memory";
 import { KeptScreen } from "./kept-screen";
 import { keepGames, keepGrid, keptEntry, keptGames, keptGrid } from "./browse-memory";
@@ -628,7 +628,7 @@ function BrowsePage({
   const setShowOwned = (on: boolean) => setSettings({ ...settings, browseShowsLibrary: on || undefined });
   const looks = useBrowseCards();
   // Apps the player hid from Browse (browse-hidden.ts): out of it as soon as they're hidden, unlike the library's.
-  const hidden = new Set(settings.browseHidden?.map((h) => h.id));
+  const hidden = useMemo(() => new Set(settings.browseHidden?.map((h) => h.id)), [settings.browseHidden]);
   const [hiddenView, setHiddenView] = useState<HiddenView>("hide");
   const only = hiddenView === "only";
   // Only hidden apps: asked for by themselves, as the catalog's pages could have them anywhere in it, and empty for pages of them.
@@ -794,6 +794,16 @@ function BrowsePage({
   // An order the player picked (the sort, or a shelf's See all): the whole list in it, in place of the front page, as a
   // search or a filter has it; its pill goes back to the front page.
   const [sorted, setSorted] = useState(kept?.sorted ?? false);
+  // The front page's own, the same from one drawing to the next, so it isn't drawn again with the grid (Discover).
+  const shelfAction = useCallback((entry: Entry) => <BrowseAction entry={entry} onOpen={onOpen} />, [onOpen]);
+  const seeAllNow = useRef<(to: SeeAll) => void>(() => {});
+  seeAllNow.current = (to) => {
+    choose({ ...filters, ...to });
+    if ("sort" in to) setSorted(true);
+    // To the whole list, at the top, the front page gone: in the shelf's order, or of its console.
+    requestAnimationFrame(() => pageArea().scrollTo({ top: 0 }));
+  };
+  const seeAll = useCallback((to: SeeAll) => seeAllNow.current(to), []);
   // What the player picked, for Browse to start from when they come back to it.
   useEffect(() => {
     if (picked.current) onKeep({ filters, sorted });
@@ -1026,18 +1036,7 @@ function BrowsePage({
       )}
       {/* The front page, while the player isn't looking for something in particular. */}
       {!typed && !filtering && !sorted && !error && hiddenView === "hide" && (
-        <Discover
-          onOpen={onOpen}
-          showOwned={showOwned}
-          hidden={hidden}
-          action={(entry) => <BrowseAction entry={entry} onOpen={onOpen} />}
-          onSeeAll={(to) => {
-            choose({ ...filters, ...to });
-            if ("sort" in to) setSorted(true);
-            // To the whole list, at the top, the front page gone: in the shelf's order, or of its console.
-            requestAnimationFrame(() => pageArea().scrollTo({ top: 0 }));
-          }}
-        />
+        <Discover onOpen={onOpen} showOwned={showOwned} hidden={hidden} action={shelfAction} onSeeAll={seeAll} />
       )}
       {error ? (
         <div className="empty">
@@ -1063,16 +1062,12 @@ function BrowsePage({
           )}
           <div className={looks.grid}>
             {entries.map((entry) => (
-              <TickableCard
+              <GridCard
                 key={entry.id}
-                entry={withShownTags(entry)}
-                {...looks.card(entry)}
-                // A download's progress, or what went wrong, shows over the art without hover.
-                className={jobs[entry.id] ? "busy" : undefined}
-                consoleNames={consoleNames}
-                onOpen={() => onOpen(entry)}
+                entry={entry}
+                busy={Boolean(jobs[entry.id])}
+                onOpen={onOpen}
                 badge={hidden.has(entry.id) ? t`Hidden` : inLibrary.has(entry.id) ? t`In library` : undefined}
-                action={<BrowseAction entry={entry} onOpen={onOpen} />}
               />
             ))}
           </div>
@@ -1144,6 +1139,27 @@ function ShowMore({ onMore }: { onMore: () => void }) {
     </div>
   );
 }
+
+/**
+ * A card in Browse's list, drawn again only when its own app or what shows on it changes: not every card so far each
+ * time a page of them comes, or its spinner, which held a scrolling stick still.
+ */
+const GridCard = memo(function GridCard({ entry, busy, onOpen, badge }: { entry: Entry; busy: boolean; onOpen: (e: Entry, at?: PageAt) => void; badge?: string }) {
+  const { consoleNames, withShownTags } = useLauncher();
+  const looks = useBrowseCards();
+  return (
+    <TickableCard
+      entry={withShownTags(entry)}
+      {...looks.card(entry)}
+      // A download's progress, or what went wrong, shows over the art without hover.
+      className={busy ? "busy" : undefined}
+      consoleNames={consoleNames}
+      onOpen={() => onOpen(entry)}
+      badge={badge}
+      action={<BrowseAction entry={entry} onOpen={onOpen} />}
+    />
+  );
+});
 
 /** A Browse card's button, and the menu its card opens (a right-click, a long press): its repository, README and feedback, and hiding it. */
 function BrowseAction({ entry, onOpen }: { entry: Entry; onOpen: (e: Entry, at?: PageAt) => void }) {
