@@ -759,6 +759,8 @@ function showing(el: Element) {
 }
 
 let gliding = 0;
+/** How long a held stick waits at the end of what it scrolls for more to come, in ms. */
+const GLIDE_WAITS = 3000;
 /**
  * The right stick: a smooth scroll of what the focus is in for as long as it's
  * held, faster the longer it is (about 10 to 33 pixels a frame), with the focus
@@ -772,12 +774,18 @@ function glide(way: -1 | 0 | 1) {
   stopEasing(scrolling(area));
   const since = performance.now();
   let last = since;
+  let moved = since;
   const frame = (now: number) => {
     const speed = Math.min(2000, 600 + (now - since) * 1.4);
-    scrollBy(area, (way * speed * (now - last)) / 1000, "instant");
+    if (canScroll(area, way)) {
+      scrollBy(area, (way * speed * (now - last)) / 1000, "instant");
+      keepInView(area);
+      moved = now;
+    }
     last = now;
-    keepInView(area);
-    gliding = canScroll(area, way) ? requestAnimationFrame(frame) : 0;
+    // At the end, on while it's held for a while: a page that's still coming (Browse's next) goes on from there, rather
+    // than leaving the stick still until it's let go of and pushed again.
+    gliding = now - moved < GLIDE_WAITS ? requestAnimationFrame(frame) : 0;
   };
   gliding = requestAnimationFrame(frame);
 }

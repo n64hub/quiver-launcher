@@ -1,7 +1,8 @@
 /**
  * Scrolling down Browse's whole catalog, under the front page's shelves, with a controller's right stick:
- * the next page is asked for a little before the end, so the stick doesn't run into the end and stop, and asking for
- * it doesn't hold the page still. Both happen only going down, where the pages load.
+ * the next page is asked for a little before the end, so the stick doesn't run into the end and stop, asking for it
+ * doesn't hold the page still, and a stick that reaches the end anyway goes on once it comes. These happen only going
+ * down, where the pages load.
  */
 import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
@@ -93,7 +94,37 @@ test("asking for the next page doesn't hold the stick's scrolling up", async () 
     return { asked, spinner, between: pings.filter((p) => p > asked && p < spinner).length };
   });
   assert.ok(asked > 0, "the stick scrolled on to where the next page is asked for");
-  assert.ok(between >= 3, `the page kept up while it went to the spinner (${between} messages through in ${Math.round(spinner - asked)} ms)`);
+  // Or the spinner came too soon for any: within a frame or two, with no time for the page to be drawn in between.
+  assert.ok(between >= 3 || spinner - asked < 50, `the page kept up while it went to the spinner (${between} messages through in ${Math.round(spinner - asked)} ms)`);
+});
+
+test("the stick held at the end goes on once the next page comes", async () => {
+  // Its answer waits till the stick has reached the end.
+  let answer;
+  const answered = new Promise((resolve) => (answer = resolve));
+  await page.route(/\/api\/v1\/apps\?.*cursor=/, async (route) => {
+    await Promise.race([answered, new Promise((r) => setTimeout(r, 10000))]);
+    await route.continue();
+  });
+  const end = () =>
+    page.evaluate(() => {
+      const area = document.querySelector(".shell > main");
+      return { top: area.scrollTop, atEnd: area.scrollTop + area.clientHeight >= area.scrollHeight - 1 };
+    });
+  await showMoreBelow(300);
+  await s.pad("RightStickDown", true);
+  try {
+    await s.until(async () => (await end()).atEnd);
+    const { top } = await end();
+    answer();
+    await page.waitForFunction(() => document.querySelectorAll(".discover ~ * article").length > 48);
+    // Still held, and on past where the page ended.
+    await s.until(async () => (await end()).top > top + 200, 5000).catch(() => assert.fail(`the stick stayed at the end (${top})`));
+  } finally {
+    await s.pad("RightStickDown", false);
+    answer();
+    await page.unrouteAll({ behavior: "wait" });
+  }
 });
 
 test("the stick carries the focus along to what's on the screen, without asking every control on the page about it", async () => {
