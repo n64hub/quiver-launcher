@@ -30,21 +30,25 @@ after(async () => {
 
 const nextPages = () => s.api.catalogQueries().filter((q) => q.path === "catalog:list" && q.args.paginationOpts.cursor).length;
 
-/** The page scrolled till Show more is `below` pixels under what shows, with the focus on the last card above it. */
-const showMoreBelow = (below) =>
-  page.evaluate((below) => {
+/**
+ * The page scrolled till Show more is `screens` of the page's height under what shows, with the focus on the last card
+ * above it; how many it is, as it can be fewer at the page's end.
+ */
+const showMoreBelow = (screens) =>
+  page.evaluate((screens) => {
     const area = document.querySelector(".shell > main");
-    area.scrollTop += document.querySelector(".more").getBoundingClientRect().top - area.getBoundingClientRect().bottom - below;
+    const below = () => document.querySelector(".more").getBoundingClientRect().top - area.getBoundingClientRect().bottom;
+    area.scrollTop += below() - screens * area.clientHeight;
     [...document.querySelectorAll(".discover ~ * article .card-open")].at(-1).focus({ preventScroll: true });
-    return Math.round(document.querySelector(".more").getBoundingClientRect().top - area.getBoundingClientRect().bottom);
-  }, below);
+    return below() / area.clientHeight;
+  }, screens);
 
 test("the next page is asked for before Show more is on the screen", async () => {
   const asked = nextPages();
-  assert.ok((await showMoreBelow(1000)) > 900, "the page scrolled to there, well past the 600 pixels it loads ahead");
+  assert.ok((await showMoreBelow(3)) > 2.8, "the page scrolled to there, well past the two screens it loads ahead");
   await page.waitForTimeout(500);
   assert.equal(nextPages(), asked, "not while the end is far off");
-  await showMoreBelow(300);
+  await showMoreBelow(1.5);
   // The cards come to more than a page's.
   await page.waitForFunction(() => document.querySelectorAll(".discover ~ * article").length > 48);
   assert.equal(nextPages(), asked + 1);
@@ -59,7 +63,7 @@ test("asking for the next page doesn't hold the stick's scrolling up", async () 
     await route.continue();
   });
   // Far enough from the end that the stick scrolls a while before the next page is asked for.
-  assert.ok((await showMoreBelow(1000)) > 900, "the page scrolled to there, well past the 600 pixels it loads ahead");
+  assert.ok((await showMoreBelow(3)) > 2.8, "the page scrolled to there, well past the two screens it loads ahead");
   await page.waitForTimeout(500);
   // How the page keeps up: a message to itself, sent again as each arrives, gets through between whatever else it
   // does. One render of the whole page (the shelves, every card so far) from when the next page is asked for to the
@@ -111,7 +115,7 @@ test("the stick held at the end goes on once the next page comes", async () => {
       const area = document.querySelector(".shell > main");
       return { top: area.scrollTop, atEnd: area.scrollTop + area.clientHeight >= area.scrollHeight - 1 };
     });
-  await showMoreBelow(300);
+  await showMoreBelow(1);
   await s.pad("RightStickDown", true);
   try {
     await s.until(async () => (await end()).atEnd);

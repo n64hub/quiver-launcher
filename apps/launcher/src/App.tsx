@@ -1126,8 +1126,9 @@ function ShowMore({ onMore }: { onMore: () => void }) {
   useEffect(() => {
     // Hidden under a page, it isn't near the screen. Near the part of the page that scrolls, which is what the margin
     // is round: round the window, the page's own edge cut it off, so the next page was asked for only once Show more
-    // was on the screen, and a stick scrolling down stopped at it each time till it came.
-    const near = new IntersectionObserver(([seen]) => seen.isIntersecting && more.current(), { root: pageArea(), rootMargin: "0px 0px 600px 0px" });
+    // was on the screen, and a stick scrolling down stopped at it each time till it came. Two screens ahead: at a held
+    // stick's fastest, most of a second for the next page to come and be drawn.
+    const near = new IntersectionObserver(([seen]) => seen.isIntersecting && more.current(), { root: pageArea(), rootMargin: "0px 0px 200% 0px" });
     near.observe(ref.current!);
     return () => near.disconnect();
   }, []);
