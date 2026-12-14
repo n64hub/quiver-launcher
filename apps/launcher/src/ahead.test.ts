@@ -73,7 +73,17 @@ test("opening it before the rest is up asks nothing ahead: the page asks for its
   expect(s.watched()).toBe(0);
 });
 
-test("the pointer moving within what it rests on doesn't start the rest again", () => {
+test("the focus leaving one row doesn't stop the pointer's rest on another", () => {
+  const s = site();
+  const [a, b] = [row(s, "d1"), row(s, "d2")];
+  b.onPointerEnter();
+  a.onBlur();
+  a.onPointerLeave();
+  vi.advanceTimersByTime(POINTER_REST);
+  expect(s.watched()).toBe(2);
+});
+
+test("the pointer and the focus coming to the same thing start one rest, not two", () => {
   const ask = vi.fn();
   restAhead("a", ask);
   vi.advanceTimersByTime(POINTER_REST - 10);

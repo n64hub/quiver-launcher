@@ -31,20 +31,27 @@ export function restAhead(key: string, ask: () => void, focus = false) {
   );
 }
 
-/** The pointer or the focus left before it rested, or what it rested on was opened: it opens with its own asking. */
-export function leaveAhead() {
+/**
+ * The pointer or the focus left `key` before it rested, or it was opened: it opens with its own asking. Only its own
+ * rest: the focus leaving one thing doesn't stop the pointer's rest on another.
+ */
+export function leaveAhead(key?: string) {
+  if (key !== undefined && key !== restingOn) return;
   window.clearTimeout(resting);
   restingOn = undefined;
 }
 
 /** The props that ask `ask` ahead for a button opening what it shows, once the pointer or the focus rests on it. */
-export const aheadOn = (key: string, ask: () => void) => ({
-  onPointerEnter: () => restAhead(key, ask),
-  onFocus: () => restAhead(key, ask, true),
-  onPointerLeave: leaveAhead,
-  onBlur: leaveAhead,
-  onClickCapture: leaveAhead,
-});
+export const aheadOn = (key: string, ask: () => void) => {
+  const leave = () => leaveAhead(key);
+  return {
+    onPointerEnter: () => restAhead(key, ask),
+    onFocus: () => restAhead(key, ask, true),
+    onPointerLeave: leave,
+    onBlur: leave,
+    onClickCapture: leave,
+  };
+};
 
 /** Queries asked ahead (watchAhead), each watched a while, the newest few. */
 const ahead = new Map<string, { stop: () => void; timer: number }>();

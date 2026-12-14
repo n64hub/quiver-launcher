@@ -2265,7 +2265,7 @@ function AppPage({
                 aria-selected={tab === key}
                 // The tab it's on, chosen again, goes back to its list from a discussion open in it.
                 onClick={() => (key === "discussions" && tab === key ? thread.close() : setTab(key))}
-                {...(tabAhead[key] ? aheadOn(`tab:${key}`, tabAhead[key]) : {})}
+                {...(tabAhead[key] ? aheadOn(`tab:${entry.id}:${key}`, tabAhead[key]) : {})}
               >
                 <Icon className="tab-icon" size={19} aria-hidden="true" />
                 {label}
