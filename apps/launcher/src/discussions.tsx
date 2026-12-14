@@ -16,6 +16,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
 import { Artwork, SourcedImage, fullDate, heroSources, iconSources, relativeTime } from "@quiverlauncher/ui";
 import { useAccount, useLive } from "./account";
+import { useAwake, useKept } from "./awake";
 import { ErrorBoundary } from "./boundary";
 import { isOwn } from "./custom";
 import { pageArea } from "./spatial";
@@ -1476,7 +1477,8 @@ export function CommunityButton({ open, onOpen, name }: { open: boolean; onOpen:
 }
 
 function NewComments({ className = "downloads-count" }: { className?: string }) {
-  const count = useQuery(fns.unseenCount, {}) as number | undefined;
+  // Live only while the window is in sight (awake.ts), showing the last count meanwhile.
+  const count = useKept(useQuery(fns.unseenCount, useAwake() ? {} : "skip"), true) as number | undefined;
   if (!count) return null;
   return (
     <span className={className} aria-label={plural(count, { one: "# discussion with new comments", other: "# discussions with new comments" })}>

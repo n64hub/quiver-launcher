@@ -16,6 +16,7 @@ import type { Feedback, FeedbackSpecs, FeedbackTier, Os } from "@quiverlauncher/
 import { native, type Config } from "./native";
 import { signedOutWhenRefreshFails } from "./auth-client";
 import { errorText } from "./boundary";
+import { useAwake, useKept } from "./awake";
 import type { Change, Collection, ServerCollection, ServerItem } from "./sync";
 import type { CorrectionTopic } from "./corrections";
 import type { OwnSetup, SharedSetup } from "./share-setup";
@@ -277,7 +278,10 @@ function ConvexAccountState({
   children: ReactNode;
 }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
-  const me = useQuery(fns.me, isAuthenticated ? {} : "skip") as
+  // Live only while the window is in sight (awake.ts); the last answers stay meanwhile. Saving still goes through.
+  const awake = useAwake();
+  const open = isAuthenticated && awake;
+  const me = useKept(useQuery(fns.me, open ? {} : "skip"), isAuthenticated) as
     | {
         _id: string;
         _creationTime: number;
@@ -290,10 +294,10 @@ function ConvexAccountState({
       }
     | null
     | undefined;
-  const items = useQuery(fns.list, isAuthenticated ? {} : "skip") as ServerItem[] | undefined;
-  const collections = useOptionalQuery<ServerCollection[]>(client, fns.collections, isAuthenticated);
+  const items = useKept(useQuery(fns.list, open ? {} : "skip"), isAuthenticated) as ServerItem[] | undefined;
+  const collections = useOptionalQuery<ServerCollection[]>(client, fns.collections, isAuthenticated, awake);
   // New on the site: an older one has none.
-  const correctionNotices = useOptionalQuery<OwnCorrection[]>(client, fns.correctionNotices, isAuthenticated);
+  const correctionNotices = useOptionalQuery<OwnCorrection[]>(client, fns.correctionNotices, isAuthenticated, awake);
   // Loaded once on demand (when signing in or checking a password account's email) rather than subscribing live on every signed-out launch.
   const [providers, setProviders] = useState<{ email?: boolean } | undefined>();
   const providersLoaded = useRef(false);
@@ -313,7 +317,7 @@ function ConvexAccountState({
     if (isAuthenticated && me?.provider === "password") loadAuthProviders();
   }, [isAuthenticated, me?.provider, loadAuthProviders]);
   const emailLogin = providers?.email === true;
-  const myEmail = useOptionalQuery<string | null>(client, fns.myEmail, isAuthenticated && emailLogin && me?.provider === "password");
+  const myEmail = useOptionalQuery<string | null>(client, fns.myEmail, isAuthenticated && emailLogin && me?.provider === "password", awake);
   const save = useMutation(fns.save);
   const saveCollections = useMutation(fns.saveCollections);
   const review = useMutation(fns.review);
@@ -458,23 +462,27 @@ const toServer = ({ key, name, tags, consoles, installed, order, removed, apps, 
 
 /**
  * A live query that may not exist on the site yet (a newer launcher against
- * an older site): undefined instead of an error.
+ * an older site): undefined instead of an error. Closed while the window is
+ * away (`awake` false, awake.ts), keeping the last answer.
  */
-function useOptionalQuery<T>(client: ConvexReactClient, query: FunctionReference<"query">, on: boolean): T | undefined {
+function useOptionalQuery<T>(client: ConvexReactClient, query: FunctionReference<"query">, on: boolean, awake: boolean): T | undefined {
   const [value, setValue] = useState<T>();
   useEffect(() => {
     if (!on) return setValue(undefined);
+    if (!awake) return;
     const watch = client.watchQuery(query, {});
     const read = () => {
       try {
-        setValue(watch.localQueryResult() as T | undefined);
+        // Undefined until the site answers: the last answer stays until then.
+        const result = watch.localQueryResult() as T | undefined;
+        if (result !== undefined) setValue(result);
       } catch {
         setValue(undefined);
       }
     };
     read();
     return watch.onUpdate(read);
-  }, [client, query, on]);
+  }, [client, query, on, awake]);
   return value;
 }
 
