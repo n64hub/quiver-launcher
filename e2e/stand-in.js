@@ -211,6 +211,9 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     },
     "plugin:window|is_maximized": () => maximized,
     "plugin:window|is_fullscreen": () => false,
+    // In sight, so the account's live queries stay open (awake.ts).
+    "plugin:window|is_visible": () => true,
+    "plugin:window|is_minimized": () => false,
   };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
