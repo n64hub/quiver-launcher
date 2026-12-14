@@ -87,7 +87,7 @@ test("the pointer and the focus coming to the same thing start one rest, not two
   const ask = vi.fn();
   restAhead("a", ask);
   vi.advanceTimersByTime(POINTER_REST - 10);
-  restAhead("a", ask);
+  restAhead("a", ask, true);
   vi.advanceTimersByTime(10);
   expect(ask).toHaveBeenCalledTimes(1);
 });
