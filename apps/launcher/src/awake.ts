@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { native } from "./native";
 
 /**
@@ -64,12 +64,37 @@ function listenForSight(check: () => void) {
   };
 }
 
-/** Whether the window is in sight, or was a moment ago: live queries are open only while it is. */
-export function useAwake(): boolean {
-  const [awake, setAwake] = useState(true);
-  useEffect(() => watchAwake(away, listenForSight, setAwake), []);
-  return awake;
+/**
+ * One watch shared by every query that closes while the window is away, running while any of them is open. Its
+ * answer outlives it, so a query mounted while the window is away stays closed rather than opening for five minutes.
+ */
+export function shareAwake(watch: (onChange: (awake: boolean) => void) => () => void) {
+  let awake = true;
+  let stop: (() => void) | undefined;
+  const told = new Set<() => void>();
+  return {
+    get: () => awake,
+    subscribe(onChange: () => void) {
+      told.add(onChange);
+      stop ??= watch((next) => {
+        if (next === awake) return;
+        awake = next;
+        for (const tell of [...told]) tell();
+      });
+      return () => {
+        told.delete(onChange);
+        if (told.size) return;
+        stop?.();
+        stop = undefined;
+      };
+    },
+  };
 }
+
+const shared = shareAwake((onChange) => watchAwake(away, listenForSight, onChange));
+
+/** Whether the window is in sight, or was a moment ago: live queries are open only while it is. */
+export const useAwake = (): boolean => useSyncExternalStore(shared.subscribe, shared.get);
 
 /**
  * A live query's last answer, kept while it's closed (the window away) and while it opens again, so the account

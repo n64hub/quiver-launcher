@@ -627,7 +627,7 @@ export const native = {
   windowShown: async () => {
     const window = getCurrentWindow();
     const [visible, minimized] = await Promise.all([window.isVisible(), window.isMinimized()]);
-    return visible && !minimized;
+    return visible === true && minimized !== true;
   },
   /** The window's title bar and colour scheme; null follows the system. */
   setTheme: (theme: "light" | "dark" | null) => invoke<void>("set_theme", { theme }),

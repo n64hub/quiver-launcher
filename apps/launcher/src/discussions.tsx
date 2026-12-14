@@ -1449,7 +1449,8 @@ export function CommunityButton({ open, onOpen, name }: { open: boolean; onOpen:
 
 function NewComments({ className = "downloads-count" }: { className?: string }) {
   // Live only while the window is in sight (awake.ts), showing the last count meanwhile.
-  const count = useKept(useQuery(fns.unseenCount, useAwake() ? {} : "skip"), true) as number | undefined;
+  const { user } = useAccount();
+  const count = useKept(useQuery(fns.unseenCount, useAwake() ? {} : "skip"), Boolean(user)) as number | undefined;
   if (!count) return null;
   return (
     <span className={className} aria-label={plural(count, { one: "# discussion with new comments", other: "# discussions with new comments" })}>

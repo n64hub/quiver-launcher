@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AWAY_FOR, keep, watchAwake } from "./awake";
+import { AWAY_FOR, keep, shareAwake, watchAwake } from "./awake";
 
 vi.mock("./native", () => ({ native: {} }));
 
@@ -95,6 +95,50 @@ describe("the account's live queries while the window is away", () => {
     await vi.advanceTimersByTimeAsync(AWAY_FOR);
     expect(seen).toEqual([true]);
     expect(w.listening).toBe(false);
+  });
+});
+
+describe("one watch for every query that closes while away", () => {
+  function watchLike() {
+    const w = { running: 0, started: 0, tell: (_awake: boolean) => {} };
+    const watch = (onChange: (awake: boolean) => void) => {
+      w.running++;
+      w.started++;
+      w.tell = onChange;
+      return () => void w.running--;
+    };
+    return { w, watch };
+  }
+
+  it("runs once however many queries share it, and stops with the last", () => {
+    const { w, watch } = watchLike();
+    const awake = shareAwake(watch);
+    const told: string[] = [];
+    const leaveA = awake.subscribe(() => told.push("a"));
+    const leaveB = awake.subscribe(() => told.push("b"));
+    expect(w.running).toBe(1);
+    w.tell(false);
+    expect(awake.get()).toBe(false);
+    expect(told).toEqual(["a", "b"]);
+    w.tell(false);
+    expect(told).toEqual(["a", "b"]);
+    leaveA();
+    expect(w.running).toBe(1);
+    leaveB();
+    expect(w.running).toBe(0);
+  });
+
+  it("keeps a query mounted while the window is away closed, rather than open for five minutes", () => {
+    const { w, watch } = watchLike();
+    const awake = shareAwake(watch);
+    const leave = awake.subscribe(() => {});
+    w.tell(false);
+    leave();
+    awake.subscribe(() => {});
+    expect(w.started).toBe(2);
+    expect(awake.get()).toBe(false);
+    w.tell(true);
+    expect(awake.get()).toBe(true);
   });
 });
 
