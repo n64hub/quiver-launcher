@@ -473,10 +473,18 @@ function FollowAction({ thread, onToggle }: { thread: Thread; onToggle: () => Pr
   );
 }
 
-/** How many discussions an app has, for its tab; undefined until known, or without the site live. */
+/** Each app's discussion count as the site last answered it live (useDiscussionCount). */
+const lastCount = new Map<string, number>();
+
+/**
+ * How many discussions an app has, for its tab: live while `on`, then the last live answer, so a discussion just
+ * started still counts once the tab is left. Undefined until the site has answered for it, or without the site live.
+ */
 export function useDiscussionCount(entryId: string, on: boolean) {
   const live = useLive();
-  return useSafeQuery<number>(fns.count, live && on ? { entryId } : "skip");
+  const count = useSafeQuery<number>(fns.count, live && on ? { entryId } : "skip");
+  if (count !== undefined) lastCount.set(entryId, count);
+  return count ?? lastCount.get(entryId);
 }
 
 /** A list's first page, as a paginated query asks for it (useFirstPage reads it). */
