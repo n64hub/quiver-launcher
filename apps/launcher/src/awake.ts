@@ -1,35 +1,73 @@
 import { useEffect, useRef, useState } from "react";
+import { native } from "./native";
 
 /**
- * How long the window stays out of sight (minimised, in the tray, a game over it) before the account's live
- * queries close. Convex runs a live query again, and bills it again, each time what it read changes; nobody sees the
- * answers meanwhile. A quick look elsewhere keeps them open, so coming back doesn't ask them all again.
+ * How long the window stays out of sight (minimised, in the tray) before the account's live queries close. Convex
+ * runs a live query again, and bills it again, each time what it read changes, though nobody sees the answers
+ * meanwhile. A quick look elsewhere keeps them open, so coming back doesn't ask them all again.
  */
 export const AWAY_FOR = 5 * 60 * 1000;
 
-type Visibility = Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
+/** How often the window is looked at between the events that say it changed: a hide can come without one. */
+const LOOK_EVERY = 30_000;
 
-/** Tells `onChange` false once the page has been hidden for `after`, and true as soon as it's shown again. */
-export function watchAwake(doc: Visibility, onChange: (awake: boolean) => void, after = AWAY_FOR): () => void {
+/**
+ * Tells `onChange` false once `isAway` has said so for `after`, and true as soon as it doesn't. `listen` calls its
+ * argument whenever the answer may have changed.
+ */
+export function watchAwake(
+  isAway: () => boolean | Promise<boolean>,
+  listen: (check: () => void) => () => void,
+  onChange: (awake: boolean) => void,
+  after = AWAY_FOR,
+): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let asked = 0;
+  let stopped = false;
   const check = () => {
-    clearTimeout(timer);
-    timer = undefined;
-    if (doc.visibilityState === "visible") onChange(true);
-    else timer = setTimeout(() => onChange(false), after);
+    const n = ++asked;
+    void Promise.resolve()
+      .then(isAway)
+      .catch(() => false)
+      .then((away) => {
+        // Only the latest answer counts.
+        if (stopped || n !== asked) return;
+        if (!away) {
+          clearTimeout(timer);
+          timer = undefined;
+          onChange(true);
+        } else if (timer === undefined) timer = setTimeout(() => onChange(false), after);
+      });
   };
+  const unlisten = listen(check);
   check();
-  doc.addEventListener("visibilitychange", check);
   return () => {
+    stopped = true;
     clearTimeout(timer);
-    doc.removeEventListener("visibilitychange", check);
+    unlisten();
+  };
+}
+
+/** WebView2 doesn't tell the page when its window goes to the tray or is minimised, so the window is asked too. */
+const away = async () => document.visibilityState !== "visible" || !(await native.windowShown());
+
+function listenForSight(check: () => void) {
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("focus", check);
+  window.addEventListener("blur", check);
+  const every = setInterval(check, LOOK_EVERY);
+  return () => {
+    document.removeEventListener("visibilitychange", check);
+    window.removeEventListener("focus", check);
+    window.removeEventListener("blur", check);
+    clearInterval(every);
   };
 }
 
 /** Whether the window is in sight, or was a moment ago: live queries are open only while it is. */
 export function useAwake(): boolean {
   const [awake, setAwake] = useState(true);
-  useEffect(() => watchAwake(document, setAwake), []);
+  useEffect(() => watchAwake(away, listenForSight, setAwake), []);
   return awake;
 }
 
