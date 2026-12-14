@@ -6,8 +6,8 @@
  * library sync (account.tsx).
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { useConvex, useMutation, usePaginatedQuery, useQuery, type ConvexReactClient } from "convex/react";
-import { getFunctionName, makeFunctionReference, type FunctionReference } from "convex/server";
+import { useConvex, useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { makeFunctionReference, type FunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
 import { ArrowLeft, Bell, ChevronRight, BellOff, Eye, EyeOff, Flag, Lock, LockOpen, MessageSquare, MessagesSquare, Pencil, Pin, PinOff, Search, X } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
@@ -16,6 +16,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
 import { Artwork, SourcedImage, fullDate, heroSources, iconSources, relativeTime } from "@quiverlauncher/ui";
 import { useAccount, useLive } from "./account";
+import { aheadOn, watchAhead } from "./ahead";
 import { useAwake, useKept } from "./awake";
 import { ErrorBoundary } from "./boundary";
 import { isOwn } from "./custom";
@@ -282,8 +283,7 @@ function Row({ thread }: { thread: Summary }) {
         data-thread={thread.id}
         aria-current={current === thread.id || undefined}
         onClick={() => open(thread.id)}
-        onPointerEnter={() => threadAhead(thread.id)}
-        onFocus={() => threadAhead(thread.id)}
+        {...aheadOn(`thread:${thread.id}`, () => threadAhead(thread.id))}
       >
         <span className="discussion-row-title">
           <Flags thread={thread} />
@@ -479,47 +479,13 @@ export function useDiscussionCount(entryId: string, on: boolean) {
   return useSafeQuery<number>(fns.count, live && on ? { entryId } : "skip");
 }
 
-/** Queries asked ahead (useDiscussionsAhead), each watched a minute, the newest few. */
-const ahead = new Map<string, { stop: () => void; timer: number }>();
-const AHEAD_MS = 60_000;
-const AHEAD_MAX = 12;
-
 /** A list's first page, as a paginated query asks for it (useFirstPage reads it). */
 const firstPage = (numItems: number) => ({ numItems, cursor: null });
 
-/** Watches `query` for a minute, or a minute more if it's watched already. */
-function watchAhead(client: ConvexReactClient, query: FunctionReference<"query">, args: Record<string, unknown>) {
-  const key = `${getFunctionName(query)}|${JSON.stringify(args)}`;
-  const had = ahead.get(key);
-  let stop = had?.stop;
-  if (had) {
-    window.clearTimeout(had.timer);
-    ahead.delete(key);
-  } else {
-    try {
-      stop = client.watchQuery(query, args).onUpdate(() => {});
-    } catch {
-      return;
-    }
-  }
-  const timer = window.setTimeout(() => {
-    ahead.get(key)?.stop();
-    ahead.delete(key);
-  }, AHEAD_MS);
-  ahead.set(key, { stop: stop!, timer });
-  for (const [k, kept] of ahead) {
-    if (ahead.size <= AHEAD_MAX) break;
-    window.clearTimeout(kept.timer);
-    kept.stop();
-    ahead.delete(k);
-  }
-}
-
 /**
- * What the community asks the site for, asked ahead as the pointer or the focus comes to what shows it: an app's
- * discussion count (its card), its Discussions tab, a discussion (its row), Community (its button). Each is watched a
- * minute, so the page or tab, opened meanwhile, shows it as it opens rather than a moment after. Nothing without the
- * site live.
+ * What the community asks the site for, asked ahead once the pointer or the focus rests on what shows it (aheadOn): an
+ * app's Discussions tab, a discussion (its row), Community (its button). Each is watched a while (watchAhead), so the
+ * page or tab, opened meanwhile, shows it as it opens rather than a moment after. Nothing without the site live.
  */
 export function useDiscussionsAhead() {
   const client = useConvex();
@@ -527,7 +493,6 @@ export function useDiscussionsAhead() {
   return useMemo(() => {
     const watch = (query: FunctionReference<"query">, args: Record<string, unknown>) => live && client && watchAhead(client, query, args);
     return {
-      count: (entryId: string) => watch(fns.count, { entryId }),
       board: (entryId: string) => {
         watch(fns.pinned, { entryId });
         watch(fns.list, { entryId, paginationOpts: firstPage(BOARD_PAGE) });
@@ -1391,8 +1356,7 @@ function ActivityRow({ thread }: { thread: Summary }) {
         data-thread={thread.id}
         aria-current={current === thread.id || undefined}
         onClick={() => open(thread.id)}
-        onPointerEnter={() => threadAhead(thread.id)}
-        onFocus={() => threadAhead(thread.id)}
+        {...aheadOn(`thread:${thread.id}`, () => threadAhead(thread.id))}
       >
         {entry ? (
           <Artwork className="discussion-row-icon" src={icon} sources={icon ? iconSources(icon) : undefined} name={entry.name} />
@@ -1462,8 +1426,7 @@ export function CommunityButton({ open, onOpen, name }: { open: boolean; onOpen:
       title={t`Community`}
       aria-current={open ? "page" : undefined}
       onClick={onOpen}
-      onPointerEnter={community}
-      onFocus={community}
+      {...aheadOn("community", community)}
     >
       <MessagesSquare size={19} />
       {name && <span className="topbar-name">{name}</span>}
