@@ -242,18 +242,17 @@ fn resolve_str(slot: &mut Value, base: &Path, explicit_only: bool) {
 }
 
 /// The music setting: a sound file's path, or the built-in music's name (`"quiver:ethos"`, music.ts), which stays as it
-/// is. 4.3.0 resolved that name as a path and saved `"<data>/quiver:ethos"` (or, portable, `"./quiver:ethos"`): those
-/// read back as the name.
+/// is. 4.3.0 resolved that name as a path and saved `"<data>/quiver:ethos"` (or, portable, `"./quiver:ethos"`). So a
+/// `quiver:` name directly in that folder reads as the name; a sound file named so anywhere else stays a path.
 fn resolve_music(slot: &mut Value, base: &Path) {
-    if let Some(raw) = slot.as_str() {
-        if let Some(name) = raw.trim().rsplit(['/', '\\']).next().filter(|last| last.starts_with("quiver:")) {
-            if name != raw {
-                *slot = Value::String(name.to_owned());
-            }
-            return;
-        }
-    }
     resolve_str(slot, base, false);
+    let Some(path) = slot.as_str().map(Path::new) else { return };
+    if path.parent() != Some(base) {
+        return;
+    }
+    if let Some(name) = path.file_name().and_then(|n| n.to_str()).filter(|n| n.starts_with("quiver:")) {
+        *slot = Value::String(name.to_owned());
+    }
 }
 
 fn relativize_str(slot: &mut Value, root: &Path) {
@@ -789,6 +788,12 @@ mod tests {
                 resolve_settings(&mut settings, data);
                 assert_eq!(settings["music"], "quiver:ethos", "{written}");
             }
+
+            // A sound file named so outside that folder stays a path.
+            let elsewhere = tmp.path().join("Music").join("quiver:mix.mp3").to_string_lossy().into_owned();
+            let mut settings = json!({ "music": elsewhere });
+            resolve_settings(&mut settings, data);
+            assert_eq!(settings["music"], elsewhere);
 
             // Only the music setting holds Quiver's names: any other path ending in one stays a path.
             let tool = base_for(data).join("quiver:tool").to_string_lossy().into_owned();
