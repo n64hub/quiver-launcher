@@ -1,5 +1,5 @@
 /**
- * Hiding apps from Browse with the mouse: a card's menu takes one out, the
+ * Hiding apps from Browse: a card's menu takes one out, the
  * Hidden apps filter shows it again, and Browse never leaves a blank page
  * behind it. The menu's other items lead to the app's README and feedback.
  */
@@ -91,6 +91,39 @@ test("Hide from Discover on an app's page goes back to Discover, or to its searc
   await layer.waitFor({ state: "detached" });
   assert.equal(await page.getByLabel("Search the catalog").inputValue(), "Tampered");
   await card("tampered-port").first().waitFor({ state: "detached" });
+});
+
+test("a controller that hides an app goes on from its place in Discover, not from the search at the top, however soon it moves", async () => {
+  const focused = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      const r = el.getBoundingClientRect();
+      return { slug: el.closest("article")?.dataset.slug, open: el.matches(".card-open"), field: el.matches("input"), y: r.top + document.querySelector(".shell > main").scrollTop };
+    });
+  for (const from of ["its card's menu", "its page"]) {
+    if (from === "its page") await page.reload(), await page.getByRole("button", { name: /^Discover ?\d*$/ }).click(), await card("tampered-port").first().waitFor();
+    // Down to the first row of cards, then along it to the app.
+    for (let i = 0; i < 20; i++) {
+      const at = await focused();
+      if (at.open && at.slug === "tampered-port") break;
+      await page.keyboard.press(at.open ? "ArrowLeft" : "ArrowDown");
+    }
+    const was = await focused();
+    assert.equal(was.slug, "tampered-port");
+    if (from === "its page") {
+      await page.keyboard.press("Enter");
+      await page.locator(".page-layer:not([hidden]) .app-actions").getByRole("button", { name: "More", exact: true }).focus();
+    }
+    // Enter on the page's More, Options (O) on the card.
+    await page.keyboard.press(from === "its page" ? "Enter" : "o");
+    await item("Hide from Discover").focus();
+    await page.keyboard.press("Enter");
+    // At once, before the focus would be put back of itself.
+    await page.keyboard.press("ArrowDown");
+    const now = await focused();
+    assert.ok(!now.field && now.y > was.y, `${from}: down from the card, not to the search (${JSON.stringify(now)})`);
+    await card("tampered-port").first().waitFor({ state: "detached" });
+  }
 });
 
 test("a right-click puts the focus on the menu's main action, Add", async () => {
