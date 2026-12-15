@@ -3595,8 +3595,14 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (!library.some((i) => i.id === entry.id)) track("app_added", { kind: "catalog", slug: entry.slug });
       add(entry);
       const name = entry.projectName;
-      // One this computer can't install shows on the player's devices it's for.
-      setNotice(availableOn(entry, config.os) ? t`${name} is in your library.` : t`${name} is in your library, for your other devices.`);
+      // One this computer can't install is for the player's other devices, which only an account's library reaches.
+      setNotice(
+        availableOn(entry, config.os)
+          ? t`${name} is in your library.`
+          : userId
+            ? t`${name} is in your library, for your other devices.`
+            : t`${name} is in your library. Sign in to have it on your other devices.`,
+      );
     },
     addAllToLibrary(entries) {
       setCatalog((c) => ({ ...c, ...Object.fromEntries(entries.map((e) => [e.id, withNewer(c[e.id], e)])) }));
