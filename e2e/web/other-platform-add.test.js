@@ -18,8 +18,13 @@ const open = () =>
     },
   });
 
+// Discover shows what this computer runs at first: Windows' apps too, as the player asks for them.
 const discover = async (page) => {
   await page.getByRole("button", { name: /^Discover ?\d*$/ }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.getByRole("button", { name: /^Platform: / }).click();
+  await page.getByRole("menu", { name: "Platform" }).getByRole("menuitemcheckbox", { name: "Windows" }).click();
+  await page.keyboard.press("Escape");
   await card(page, "test-port").waitFor();
 };
 const card = (page, slug) => page.locator(`article[data-slug="${slug}"]`).first();
@@ -49,7 +54,7 @@ test("Add on an app for another platform's card, menu and page puts it in the li
     await card(page, "test-remake").locator(".card-open").click();
     const actions = page.locator(".app-actions");
     await actions.getByText("Not available for macOS").waitFor();
-    assert.equal(await actions.getByRole("button", { name: "Install" }).count(), 0);
+    assert.equal(await actions.getByRole("button", { name: "Install", exact: true }).count(), 0);
     await actions.getByRole("button", { name: "Add", exact: true }).click();
     await page.getByText("Test Remake is in your library, for your other devices.").waitFor();
     await actions.getByRole("button", { name: "Add", exact: true }).waitFor({ state: "detached" });
