@@ -261,7 +261,8 @@ function pressedByCard(el: HTMLElement) {
  * dialog when one is open, else on the page. Not the
  * sidebar's edge (unless it has the focus): a stop on the way from the sidebar
  * to the page, it's for a mouse or Tab, and the View menu has its widths. Nor
- * a card's only button, which the card's Confirm presses. Only those `near`
+ * a card's only button, which the card's Confirm presses, nor what is inert, which
+ * can't take the focus (the library's copy fading out over the next page). Only those `near`
  * passes, if given, which is asked first: the rest is the costly part.
  */
 /** The top bar's pages while a controller's in use (top-bar-look.ts): the shoulder buttons', not the d-pad's. */
@@ -309,6 +310,7 @@ function candidates(near?: (el: HTMLElement) => boolean) {
       (!near || near(el)) &&
       !hiddenOnCard(el) &&
       shown(el) &&
+      !el.closest("[inert]") &&
       !foldedAway(el) &&
       // The top bar's pages while a controller's in use (top-bar-look.ts): the shoulder buttons change them, not the d-pad.
       !isPadPage(el) &&
