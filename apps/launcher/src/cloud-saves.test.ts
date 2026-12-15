@@ -157,6 +157,10 @@ it("starts the app as it is when the saves match, cloud saves are off, or the ac
   // Said, with why, so the player knows their saves weren't checked and a report can show it.
   expect(await beforePlay(of, entry, down.via)).toEqual({ go: true, unreached: "offline" });
   expect(down.api.download).not.toHaveBeenCalled();
+  // This computer's side failing isn't the account: it starts as it is, as before, with nothing said.
+  const local = world({ state: { hash: A, synced: A, off: false, os: "windows" }, copies: [copy(B)] });
+  local.native.savesCloud.mockRejectedValue("no saves folder");
+  expect(await beforePlay(of, entry, local.via)).toEqual({ go: true });
 
   for (const more of [{ on: false }, { allowed: false }]) {
     const none = world({ state: { hash: A, synced: A, off: false, os: "windows" }, copies: [copy(B)], mine: more });

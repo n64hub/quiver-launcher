@@ -318,8 +318,9 @@ export function beforePlay(
 ): Promise<{ go: boolean; fetched?: CloudCopy; problem?: string; unreached?: string }> {
   const account: Elsewhere = {
     async look() {
-      const state = await via.native.savesCloud(of);
-      if (state.off) return null;
+      // Only the account not answering is said: this computer's side failing starts the app as it is, as it always has.
+      const state = await via.native.savesCloud(of).catch(() => null);
+      if (!state || state.off) return null;
       // Never long in the way of playing.
       const mine = await within(via.api.mine(entry.id), 6000);
       return mine?.on && mine.allowed ? { ...state, copies: mine.copies } : null;
