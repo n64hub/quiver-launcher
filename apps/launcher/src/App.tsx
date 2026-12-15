@@ -653,7 +653,7 @@ export function App() {
               <KeptLauncher shown={i === stack.length - 1}>
                 <ErrorBoundary fallback={(error) => <PageProblem error={error} back={backFrom(i)} onBack={goBack} />}>
                   {view.kind === "app" ? (
-                    <AppPage entry={view.entry} at={view.at} tv={tv} back={backFrom(i)} toLibrary={!stack[i - 1] && tab === "library"} toDiscover={!stack[i - 1] && tab === "browse" && !query} onClose={goBack} onOpenGame={openGame} onOpenApp={openApp} onSignIn={() => setSigningIn(true)} />
+                    <AppPage entry={view.entry} at={view.at} tv={tv} back={backFrom(i)} toLibrary={!stack[i - 1] && tab === "library"} toDiscover={!stack[i - 1] && tab === "browse" && !query} onClose={goBack} onHidden={!stack[i - 1] && tab === "browse" ? goBack : undefined} onOpenGame={openGame} onOpenApp={openApp} onSignIn={() => setSigningIn(true)} />
                   ) : view.kind === "downloads" ? (
                     <DownloadsPage back={backFrom(i)} onBack={goBack} onOpen={openApp} action={downloadAction} />
                   ) : view.kind === "settings" ? (
@@ -1651,6 +1651,7 @@ function AppPage({
   at,
   tv = false,
   onClose,
+  onHidden,
   onOpenGame,
   onOpenApp,
   onSignIn,
@@ -1670,6 +1671,8 @@ function AppPage({
    */
   tv?: boolean;
   onClose?: () => void;
+  /** Opened from Discover, which leaves hidden apps out: hiding it from Discover goes back there. */
+  onHidden?: () => void;
   onOpenGame: (game: GameLink) => void;
   /** Opens another app's page, from More like this. */
   onOpenApp: (entry: Entry, at?: PageAt) => void;
@@ -2142,7 +2145,7 @@ function AppPage({
                 </button>
               )}
               {/* What's seldom wanted, in a menu at the end so the buttons stay few: hiding it from Discover, as its card's menu has it, and telling the maintainers something on the page is wrong or missing. */}
-              {site && <MoreActions entry={entry} discover={!item} installed={install && !install.local ? install.version : undefined} install={install} onSignIn={onSignIn} />}
+              {site && <MoreActions entry={entry} discover={!item} installed={install && !install.local ? install.version : undefined} install={install} onSignIn={onSignIn} onHidden={onHidden} />}
               {install && foldersOn(config.os) && !(job && !("error" in job)) && <OwnCopyChips entry={entry} install={install} />}
             </div>
             {/* When it was added to the library is the sidebar's to say; here, what playing it has come to. */}
@@ -2491,9 +2494,10 @@ function HideButton({ id }: { id: string }) {
 
 /**
  * The app page's More (⋯) at the end of its buttons: whether Discover shows the app (browse-hidden.ts), for one not in
- * the library, and Report a problem, whose dialog stays when the menu closes.
+ * the library (hiding it also calls onHidden, showing it again doesn't), and Report a problem, whose dialog stays when
+ * the menu closes.
  */
-function MoreActions({ entry, discover, installed, install, onSignIn }: { entry: Entry; discover: boolean; installed?: string; install?: Install; onSignIn: () => void }) {
+function MoreActions({ entry, discover, installed, install, onSignIn, onHidden }: { entry: Entry; discover: boolean; installed?: string; install?: Install; onSignIn: () => void; onHidden?: () => void }) {
   const { settings, setSettings } = useLauncher();
   const spot = useRef<HTMLSpanElement>(null);
   // The menu's button: just before the spot, which holds nothing.
@@ -2506,7 +2510,7 @@ function MoreActions({ entry, discover, installed, install, onSignIn }: { entry:
         {(close) => (
           <div className="game-menu" data-arrows="" onKeyDown={menuArrows}>
             {discover && (
-              <button type="button" role="menuitem" data-item onClick={() => (close(), setSettings({ ...settings, browseHidden: toggleHidden(settings.browseHidden, entry) }))}>
+              <button type="button" role="menuitem" data-item onClick={() => (close(), setSettings({ ...settings, browseHidden: toggleHidden(settings.browseHidden, entry) }), !hidden && onHidden?.())}>
                 {hidden ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />} {hidden ? t`Show in Discover` : t`Hide from Discover`}
               </button>
             )}
