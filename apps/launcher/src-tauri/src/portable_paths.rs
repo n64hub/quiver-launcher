@@ -226,9 +226,21 @@ pub fn format_apps_folder(path: &Path, data: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
+/// A value in a path setting that names something of Quiver's own rather than a file (`"quiver:ethos"`, the built-in
+/// music in music.ts).
+const QUIVER_NAME: &str = "quiver:";
+
 fn resolve_str(slot: &mut Value, base: &Path, explicit_only: bool) {
     let Some(raw) = slot.as_str() else { return };
     let trimmed = raw.trim();
+    // Quiver's own names stay as they are. 4.3.0 resolved them as paths and saved "<data>/quiver:ethos" (or, portable,
+    // "./quiver:ethos"): those read back as the name.
+    if let Some(name) = trimmed.rsplit(['/', '\\']).next().filter(|last| last.starts_with(QUIVER_NAME)) {
+        if name != raw {
+            *slot = Value::String(name.to_owned());
+        }
+        return;
+    }
     if trimmed.is_empty() || is_full_absolute(trimmed) {
         return;
     }
@@ -750,5 +762,27 @@ mod tests {
         let mut settings = json!({ "libraryBackground": wall });
         relativize_settings(&mut settings, &data);
         assert_eq!(settings["libraryBackground"], wall);
+    }
+
+    #[test]
+    fn built_in_music_stays_a_name_and_a_path_4_3_0_saved_for_it_reads_back_as_the_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let installed = tmp.path().join("appdata");
+        fs::create_dir_all(&installed).unwrap();
+        let portable = make_portable(&tmp.path().join("Pack"));
+        for data in [&installed, &portable] {
+            let mut settings = json!({ "music": "quiver:ethos" });
+            resolve_settings(&mut settings, data);
+            assert_eq!(settings["music"], "quiver:ethos");
+            relativize_settings(&mut settings, data);
+            assert_eq!(settings["music"], "quiver:ethos");
+
+            let saved = base_for(data).join("quiver:ethos").to_string_lossy().into_owned();
+            for written in [saved.as_str(), "./quiver:ethos"] {
+                let mut settings = json!({ "music": written });
+                resolve_settings(&mut settings, data);
+                assert_eq!(settings["music"], "quiver:ethos", "{written}");
+            }
+        }
     }
 }
