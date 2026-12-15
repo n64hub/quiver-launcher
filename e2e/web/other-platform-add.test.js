@@ -39,7 +39,7 @@ test("Add on an app for another platform's card, menu and page puts it in the li
     await discover(page);
     // Its card's button: Add, not Install.
     await card(page, "test-port").getByRole("button", { name: "Add", exact: true }).click();
-    await page.getByText("Test Port is in your library, for your other devices.").waitFor();
+    await page.getByText("Test Port is in your library. Sign in to have it on your other devices.").waitFor();
     await s.until(async () => (await saved(page)).includes("test-port"));
     await card(page, "test-port").getByText("Not available for macOS").waitFor();
 
@@ -56,7 +56,7 @@ test("Add on an app for another platform's card, menu and page puts it in the li
     await actions.getByText("Not available for macOS").waitFor();
     assert.equal(await actions.getByRole("button", { name: "Install", exact: true }).count(), 0);
     await actions.getByRole("button", { name: "Add", exact: true }).click();
-    await page.getByText("Test Remake is in your library, for your other devices.").waitFor();
+    await page.getByText("Test Remake is in your library. Sign in to have it on your other devices.").waitFor();
     await actions.getByRole("button", { name: "Add", exact: true }).waitFor({ state: "detached" });
     await actions.getByText("Not available for macOS").waitFor();
     assert.deepEqual((await saved(page)).sort(), ["tampered-port", "test-port", "test-remake"]);
@@ -80,6 +80,27 @@ test("Discover's selection adds apps for another platform, and offers no Install
     await bar.getByRole("button", { name: "Add to library" }).click();
     await page.getByText("2 apps are in your library.").waitFor();
     assert.deepEqual((await saved(page)).sort(), ["test-port", "test-remake"]);
+    assert.equal(await installs(page), 0, "nothing downloaded or installed");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("signed in, Add on an app for another platform says it's for the player's other devices", async () => {
+  const s = await open();
+  const { page } = s;
+  try {
+    await page.locator(".account button").click();
+    const dialog = page.locator('[role="dialog"]');
+    await dialog.locator('form > button[type="button"]').last().click();
+    await dialog.locator('input[autocomplete="username"]').fill("elsewhere");
+    await dialog.locator('input[autocomplete="new-password"]').fill("a password for the test");
+    await dialog.locator("button.primary").click();
+    await page.locator(".account-button").waitFor();
+    await discover(page);
+    await card(page, "test-port").getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByText("Test Port is in your library, for your other devices.").waitFor();
     assert.equal(await installs(page), 0, "nothing downloaded or installed");
     assert.deepEqual(s.errors, []);
   } finally {

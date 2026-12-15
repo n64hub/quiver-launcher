@@ -822,6 +822,10 @@ msgid "{name} is in your library."
 msgstr "{name} è nella tua libreria."
 
 #: ../../apps/launcher/src/store.tsx
+msgid "{name} is in your library. Sign in to have it on your other devices."
+msgstr ""
+
+#: ../../apps/launcher/src/store.tsx
 msgid "{name} is installed. Windows says to restart the computer to finish setting it up."
 msgstr "{name} è installato. Windows chiede di riavviare il computer per completare l'installazione."
 
