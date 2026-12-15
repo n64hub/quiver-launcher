@@ -14,7 +14,7 @@ import { AppWindow, Check, ChevronDown, ChevronRight, SlidersHorizontal, Clock, 
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
-import { canGet, earlyGetOffer, earlyOffer, filesAddable, hasUpdate, locatable, movable, pulledVerified, renamable, updateFor, useJob, useLauncher } from "./store";
+import { canAdd, canGet, earlyGetOffer, earlyOffer, filesAddable, hasUpdate, locatable, movable, pulledVerified, renamable, updateFor, useJob, useLauncher } from "./store";
 import { Popover, newKey } from "./library";
 import { manageTags } from "./tag-settings";
 import { foldersOn, providerName, shortcutRequest, shortcutsOn, steamRunsUsNote, useAppDetail, withTag } from "./detail";
@@ -276,15 +276,18 @@ function useMainItems(entry: Entry, onOpen: () => void): { main?: Item; top: Ite
       ? { glyph: <Loader size={15} aria-hidden="true" />, text: job.phase === "installing" ? t`Installing…` : job.phase === "waiting" ? t`Waiting to download…` : percent === null ? t`Downloading…` : t`Downloading ${percent}%`, act: () => {}, disabled: true }
       : install
         ? { text: t({ message: "Play", comment: "Menu item that starts an installed app" }), act: () => void play(entry.id), icon: "play" }
-        : canGet(entry, config.os)
-          ? // As its button: Add puts it in the library without downloading it, then Install takes its place.
-            !library.some((i) => i.id === entry.id)
+        : // As its button: Add puts it in the library without downloading it, one for another platform too, then Install
+          // takes its place where it can install.
+          !library.some((i) => i.id === entry.id)
+          ? canAdd(entry)
             ? { text: t({ message: "Add", comment: "Menu item that adds an app to the library without installing it" }), act: () => addToLibrary(entry), icon: "add" }
-            : // Its verified release was withdrawn: the app's page has its versions.
+            : undefined
+          : canGet(entry, config.os)
+            ? // Its verified release was withdrawn: the app's page has its versions.
               pulledVerified(latest)
               ? { glyph: <History size={15} aria-hidden="true" />, text: t`Choose a version…`, act: onOpen }
               : { text: t({ message: "Install", comment: "Menu item that installs an app" }), act: () => void get(entry), icon: "get" }
-          : undefined;
+            : undefined;
   const top: Item[] = [];
   // A port's own launcher window, which Play skips, or straight in when Play opens it (launch-options.tsx).
   if (install && !busy && !failed && ownLauncher) {

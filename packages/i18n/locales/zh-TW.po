@@ -822,8 +822,16 @@ msgid "{name} installs with its own setup program. Quiver opens it, and you fini
 msgstr ""
 
 #: ../../apps/launcher/src/store.tsx
+msgid "{name} is in your library, for your other devices."
+msgstr ""
+
+#: ../../apps/launcher/src/store.tsx
 msgid "{name} is in your library."
 msgstr "{name} 已在你的遊戲庫中。"
+
+#: ../../apps/launcher/src/store.tsx
+msgid "{name} is in your library. Sign in to have it on your other devices."
+msgstr ""
 
 #: ../../apps/launcher/src/store.tsx
 msgid "{name} is installed. Windows says to restart the computer to finish setting it up."
@@ -10711,8 +10719,8 @@ msgid "They leave your library. Nothing is deleted."
 msgstr "它們會從遊戲庫中移除，不會刪除任何檔案。"
 
 #: ../../apps/launcher/src/browse-ticking.tsx
-msgid "They're all in your library already, or can't be installed here."
-msgstr "它們都已在你的遊戲庫中，或無法在此安裝。"
+msgid "They're all in your library already, or have no release yet."
+msgstr ""
 
 #: ../../apps/launcher/src/browse-ticking.tsx
 msgid "They're all installed already, or can't be installed here."

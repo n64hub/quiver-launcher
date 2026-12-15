@@ -1260,7 +1260,13 @@ export const catalogOs = (os: Os) => (os === "linux" ? undefined : os);
  * Whether Get can install the app on this computer: from its verified release, or with none (a nightly whose builds
  * never wait out their 48 hours, say) from its newest release upstream, after a warning.
  */
-export const canGet = (entry: Entry, os: string) => availableOn(entry, os) && Boolean(entry.verified || entry.lastReleaseVersion);
+export const canGet = (entry: Entry, os: string) => availableOn(entry, os) && canAdd(entry);
+
+/**
+ * Whether Add can put the app in the library: it has a release, for this computer or another. One for another platform
+ * is there for the player's devices of that platform, as the library is synced; Install is still only where `canGet` is.
+ */
+export const canAdd = (entry: Entry) => Boolean(entry.verified || entry.lastReleaseVersion);
 
 /**
  * Whether Quiver knows which release an install is. A copy it doesn't (3.x's 0.0.0, v3.rs: one the player unzipped and
@@ -3600,7 +3606,14 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (!library.some((i) => i.id === entry.id)) track("app_added", { kind: "catalog", slug: entry.slug });
       add(entry);
       const name = entry.projectName;
-      setNotice(t`${name} is in your library.`);
+      // One this computer can't install is for the player's other devices, which only an account's library reaches.
+      setNotice(
+        availableOn(entry, config.os)
+          ? t`${name} is in your library.`
+          : userId
+            ? t`${name} is in your library, for your other devices.`
+            : t`${name} is in your library. Sign in to have it on your other devices.`,
+      );
     },
     addAllToLibrary(entries) {
       setCatalog((c) => ({ ...c, ...Object.fromEntries(entries.map((e) => [e.id, withNewer(c[e.id], e)])) }));
