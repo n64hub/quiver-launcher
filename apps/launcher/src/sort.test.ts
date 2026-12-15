@@ -30,6 +30,9 @@ describe("library sorting", () => {
   it("puts whichever was latest first, played, added or updated", () => {
     const apps = [app("A"), app("B"), { ...app("C"), lastReleaseAt: 7 } as Entry];
     expect(sorted("recent", apps, { A: { lastPlayed: 5, addedAt: 1 }, B: { addedAt: 9 } })).toEqual(["B", "C", "A"]);
+    // A new release counts once it's out, as its card's Updated says, not once it's verified.
+    const unverified = { ...app("D"), verified: { releasedAt: 2 }, lastReleaseAt: 8 } as Entry;
+    expect(sorted("recent", [...apps, unverified], { A: { lastPlayed: 5, addedAt: 1 }, B: { addedAt: 9 } })).toEqual(["B", "D", "C", "A"]);
   });
 
   it("puts the most recently played or added first", () => {
