@@ -18,7 +18,7 @@ import { Plural, Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { MessageDescriptor } from "@lingui/core";
 import { Artwork, OS_NAMES, PlatformIcons, ReleaseBadge, SourcedImage, cardSources, warmImage } from "@quiverlauncher/ui";
-import { PORTABLE_FILE, availableOn, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
+import { PORTABLE_FILE, availableOn, canAdd, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
 import { Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, withOverrides, type MultiOption } from "./library";
@@ -1576,14 +1576,24 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
         {playLabel}
       </button>
     );
+  const inLibrary = library.some((i) => i.id === entry.id);
+  const add = (className: string) => (
+    <button className={className} key="add" onClick={() => addToLibrary(entry)}>
+      <Plus size={15} aria-hidden="true" /> <Trans comment="Button that adds an app to the library without installing it">Add</Trans>
+    </button>
+  );
   if (!availableOn(entry, config.os)) {
     const os = OS_NAMES[config.os] ?? config.os;
-    const hasReleases = !isLocal(entry.id) && Boolean(entry.verified || entry.lastReleaseVersion);
+    const hasReleases = !isLocal(entry.id) && canAdd(entry);
+    // Add puts it in the library for the player's devices it's for, downloading nothing here; its card says so once it's there.
+    const adds = hasReleases && !inLibrary;
+    if (adds && !apart) return add("primary wide");
     return apart && hasReleases ? (
       <div className="unavailable-row">
         <p className="unavailable">
           <Trans>Not available for {os}</Trans>
         </p>
+        {adds && add("primary")}
         <button type="button" onClick={() => void get(entry, undefined, { pickFile: true })}>
           <Trans>Choose a file anyway…</Trans>
         </button>
@@ -1602,12 +1612,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
       </p>
     );
   // Not in the library yet: Add puts it there without downloading it, and Install takes its place.
-  if (!library.some((i) => i.id === entry.id))
-    return (
-      <button className="primary wide" key="add" onClick={() => addToLibrary(entry)}>
-        <Plus size={15} aria-hidden="true" /> <Trans comment="Button that adds an app to the library without installing it">Add</Trans>
-      </button>
-    );
+  if (!inLibrary) return add("primary wide");
   if (noWayOff) return withDialogs(<div className="row">{choose}</div>);
   const name = entry.projectName;
   const builds = config.os === "linux" && entry.supportedOS.includes("linux") && entry.supportedOS.includes("windows");
