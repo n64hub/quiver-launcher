@@ -13,7 +13,7 @@ import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
 import { EntryCard } from "@quiverlauncher/ui";
-import { canGet, pulledVerified, useLauncher } from "./store";
+import { canAdd, canGet, pulledVerified, useLauncher } from "./store";
 import { Popover, newKey } from "./library";
 import { menuArrows } from "./card-menu";
 import { SelectArea, TickBox, useInstallAll, useTickSelect, useTicked, type BarProps } from "./library-ticking";
@@ -72,8 +72,8 @@ function useSelected(ids: string[]) {
   });
   const inLibrary = new Set(library.map((i) => i.id));
   const busy = (id: string) => Boolean(jobs[id] && !("error" in jobs[id]));
-  // As each card's own button: Add for one that can install here, then Install.
-  const addable = entries.filter((e) => !inLibrary.has(e.id) && canGet(e, config.os));
+  // As each card's own button: Add for one with a release, for this computer or another, then Install for one that can install here.
+  const addable = entries.filter((e) => !inLibrary.has(e.id) && canAdd(e));
   const installable = entries.filter((e) => !installs[e.id] && !busy(e.id) && canGet(e, config.os) && !pulledVerified(e));
   const hiddenNow = new Set(settings.browseHidden?.map((h) => h.id));
   const allHidden = tickState(ids, (id) => hiddenNow.has(id)) === "all";
@@ -103,7 +103,7 @@ function BrowseBar({ ids, shown, menu, onSelectAll, onDone }: BarProps) {
       )}
       <span className="tick-actions">
         {/* Greyed rather than gone where none of them can: the bar keeps its buttons in their places. */}
-        <button type="button" className="tool tick-part" disabled={!addable.length} onClick={add} title={addable.length ? undefined : t`They're all in your library already, or can't be installed here.`}>
+        <button type="button" className="tool tick-part" disabled={!addable.length} onClick={add} title={addable.length ? undefined : t`They're all in your library already, or have no release yet.`}>
           <Plus size={15} /> <span className="tool-label">{addCount(addable.length, count)}</span>
         </button>
         <button type="button" className="tool tick-part" disabled={!installable.length} onClick={install} title={installable.length ? undefined : t`They're all installed already, or can't be installed here.`}>

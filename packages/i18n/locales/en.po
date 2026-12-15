@@ -813,6 +813,10 @@ msgid "{name} installs with its own setup program. Quiver opens it, and you fini
 msgstr "{name} installs with its own setup program. Quiver opens it, and you finish it there."
 
 #: ../../apps/launcher/src/store.tsx
+msgid "{name} is in your library, for your other devices."
+msgstr "{name} is in your library, for your other devices."
+
+#: ../../apps/launcher/src/store.tsx
 msgid "{name} is in your library."
 msgstr "{name} is in your library."
 
@@ -10473,8 +10477,8 @@ msgid "They leave your library. Nothing is deleted."
 msgstr "They leave your library. Nothing is deleted."
 
 #: ../../apps/launcher/src/browse-ticking.tsx
-msgid "They're all in your library already, or can't be installed here."
-msgstr "They're all in your library already, or can't be installed here."
+msgid "They're all in your library already, or have no release yet."
+msgstr "They're all in your library already, or have no release yet."
 
 #: ../../apps/launcher/src/browse-ticking.tsx
 msgid "They're all installed already, or can't be installed here."
