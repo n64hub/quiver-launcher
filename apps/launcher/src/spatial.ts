@@ -1218,14 +1218,6 @@ export function focusShownPage() {
   refocus();
 }
 
-/** startSpatialNavigation's wait for the page to change before refocus. */
-let refocusing = 0;
-function refocusNow() {
-  clearTimeout(refocusing);
-  refocusing = 0;
-  refocus();
-}
-
 function refocus() {
   const now = document.activeElement;
   if (now && now !== document.body && usable(now)) return;
@@ -1393,9 +1385,6 @@ const pressEscape =() => (document.activeElement ?? document.body).dispatchEvent
 const navigating = (on: boolean) => document.documentElement.toggleAttribute("data-navigating", on);
 
 function act(action: Action) {
-  // A press within that wait (what had the focus gone a moment ago: an app hidden from Discover) goes on from where
-  // the focus is put back, not from nothing, which would be the top bar's search.
-  if (refocusing) refocusNow();
   // Back from the mouse (or the first press of all): a direction or Confirm only shows where the focus starts.
   const back = !document.documentElement.hasAttribute("data-navigating");
   const spot = back && (action === "confirm" || action in ARROWS) ? homeSpot() : undefined;
@@ -1698,8 +1687,9 @@ export function startSpatialNavigation() {
   document.addEventListener("keyup", () => focusCard && markCard(document.activeElement), true);
   // The focus put back when what had it goes, once the page has changed.
   document.addEventListener("focusin", noteFocus, true);
+  let pending = 0;
   new MutationObserver(() => {
-    refocusing ||= window.setTimeout(refocusNow, 50);
+    pending ||= window.setTimeout(() => ((pending = 0), refocus()), 50);
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "disabled", "class", "style"] });
 
   window.addEventListener(
