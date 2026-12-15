@@ -120,9 +120,11 @@ test("a controller that hides an app goes on from its place in Discover, not fro
     await page.keyboard.press("Enter");
     // At once, before the focus would be put back of itself.
     await page.keyboard.press("ArrowDown");
+    // Where it settles once the card has gone (a page closed a moment before the hide applies, and Down left from the card).
+    await card("tampered-port").first().waitFor({ state: "detached" });
+    await page.waitForFunction(() => document.activeElement !== document.body);
     const now = await focused();
     assert.ok(!now.field && now.y > was.y, `${from}: down from the card, not to the search (${JSON.stringify(now)})`);
-    await card("tampered-port").first().waitFor({ state: "detached" });
   }
 });
 
