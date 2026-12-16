@@ -241,18 +241,13 @@ fn resolve_str(slot: &mut Value, base: &Path, explicit_only: bool) {
     }
 }
 
-/// The music setting: a sound file's path, or the built-in music's name (`"quiver:ethos"`, music.ts), which stays as it
-/// is. 4.3.0 resolved that name as a path and saved `"<data>/quiver:ethos"` (or, portable, `"./quiver:ethos"`). So a
-/// `quiver:` name directly in that folder reads as the name; a sound file named so anywhere else stays a path.
+/// The music setting: a sound file's path, or the built-in music's name (`"quiver:ethos"`, music.ts), which is not a
+/// path and stays as it is.
 fn resolve_music(slot: &mut Value, base: &Path) {
-    resolve_str(slot, base, false);
-    let Some(path) = slot.as_str().map(Path::new) else { return };
-    if path.parent() != Some(base) {
+    if slot.as_str().is_some_and(|raw| raw.starts_with("quiver:")) {
         return;
     }
-    if let Some(name) = path.file_name().and_then(|n| n.to_str()).filter(|n| n.starts_with("quiver:")) {
-        *slot = Value::String(name.to_owned());
-    }
+    resolve_str(slot, base, false);
 }
 
 fn relativize_str(slot: &mut Value, root: &Path) {
@@ -770,7 +765,7 @@ mod tests {
     }
 
     #[test]
-    fn built_in_music_stays_a_name_and_a_path_4_3_0_saved_for_it_reads_back_as_the_name() {
+    fn built_in_music_stays_a_name() {
         let tmp = tempfile::tempdir().unwrap();
         let installed = tmp.path().join("appdata");
         fs::create_dir_all(&installed).unwrap();
@@ -782,24 +777,11 @@ mod tests {
             relativize_settings(&mut settings, data);
             assert_eq!(settings["music"], "quiver:ethos");
 
-            let saved = base_for(data).join("quiver:ethos").to_string_lossy().into_owned();
-            for written in [saved.as_str(), "./quiver:ethos"] {
-                let mut settings = json!({ "music": written });
-                resolve_settings(&mut settings, data);
-                assert_eq!(settings["music"], "quiver:ethos", "{written}");
-            }
-
-            // A sound file named so outside that folder stays a path.
-            let elsewhere = tmp.path().join("Music").join("quiver:mix.mp3").to_string_lossy().into_owned();
-            let mut settings = json!({ "music": elsewhere });
+            // A sound file whose name starts so is still a path.
+            let file = tmp.path().join("Music").join("quiver:mix.mp3").to_string_lossy().into_owned();
+            let mut settings = json!({ "music": file });
             resolve_settings(&mut settings, data);
-            assert_eq!(settings["music"], elsewhere);
-
-            // Only the music setting holds Quiver's names: any other path ending in one stays a path.
-            let tool = base_for(data).join("quiver:tool").to_string_lossy().into_owned();
-            let mut library = json!([{ "id": "local:1", "local": { "kind": "program", "name": "Tool", "path": tool } }]);
-            resolve_library(&mut library, data);
-            assert_eq!(library[0]["local"]["path"], tool);
+            assert_eq!(settings["music"], file);
         }
     }
 }
