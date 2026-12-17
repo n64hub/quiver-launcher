@@ -9,7 +9,8 @@ import { openApp, stop } from "./app.js";
 after(() => stop());
 
 test("Discover's rows are hidden, moved and reset from View options", async () => {
-  const s = await openApp({});
+  // Pressed again as it slides out: a check of the motion, so it moves.
+  const s = await openApp({ motion: true });
   const { page } = s;
   try {
     await page.getByRole("button", { name: "Discover" }).first().click();
