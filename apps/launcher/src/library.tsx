@@ -772,8 +772,8 @@ export function LibraryPage({
   const updateCount = updates.length;
   // Update all leaves out apps whose update opens a setup window, which waits for the player.
   const updateAll = updates.filter((i) => !updatesWithSetup(installs[i.id]));
-  // The cards it shows: a game's ports as one where they're stacked.
-  const hiddenCount = view.byGame ? stacks(hiddenApps, sortFacts).length : hiddenApps.length;
+  // What it shows: a game's ports as one card where they're stacked, which the List layout's rows never are.
+  const hiddenCount = view.byGame && !sidebar ? stacks(hiddenApps, sortFacts).length : hiddenApps.length;
   const tabs: [Tab, string][] = [
     ["all", t({ message: "All", comment: "Library tab: every app in the library" })],
     ...(updates.length || tab === "updates" ? [["updates", t({ message: `Updates (${updateCount})`, comment: "Library tab: apps with an update" })] as [Tab, string]] : []),
