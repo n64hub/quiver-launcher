@@ -35,10 +35,14 @@ ${TAURI_CEF_CLI:-cargo tauri} "$command" --features cef --ignore-version-mismatc
 # looking every REUSE_CHECK_DELAY (5s) to see if it's still used. Started from a Steam shortcut (shortcut_play.rs),
 # that kept Steam showing the game as running, on a black screen, for up to 25s after it closed: so it lets go as
 # soon as Quiver does. The setting lives in the AppImage, read before anything in it starts.
+# The AppImage's loader (sharun) takes LD_PRELOAD out, so what Steam preloads for a game (its overlay, which also
+# brings the shortcut's controller settings) isn't loaded into Quiver; the runtime, which starts first, keeps it as
+# QUIVER_LD_PRELOAD for the game Quiver starts (host.rs). The runtime fills in ${LD_PRELOAD} when it starts.
 if [ "$command" = build ]; then
   for image in $tauri/target/*/bundle/appimage/*.AppImage; do
     if [ -f "$image" ] && [ "$image" -nt $tauri/Cargo.lock.wry ]; then
-      "$image" --appimage-addenvs 'REUSE_CHECK_DELAY=0'
+      "$image" --appimage-addenvs 'REUSE_CHECK_DELAY=0
+QUIVER_LD_PRELOAD=${LD_PRELOAD}'
     fi
   done
 fi
