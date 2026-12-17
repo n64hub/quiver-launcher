@@ -21,16 +21,17 @@ async function start() {
   return { server, browser, url: server.url };
 }
 
-/** An app with `state` as its saved files (settings, library, installs…), opened at the window's size. `prepare` sets up the mock catalog first. `ready` is what shows when it has opened. */
-export async function openApp({ state = {}, width = 1280, height = 800, maximized = false, config = {}, prepare, ready = ".topbar" } = {}) {
+/** An app with `state` as its saved files (settings, library, installs…), opened at the window's size. `prepare` sets up the mock catalog first. `ready` is what shows when it has opened. `motion` keeps the app's animations, for a test of the motion itself. */
+export async function openApp({ state = {}, width = 1280, height = 800, maximized = false, config = {}, prepare, ready = ".topbar", motion = false } = {}) {
   shared ??= start();
   const { browser, url } = await shared;
   const api = await startMockApi();
   prepare?.(api);
   // Nothing animates, so nothing a test checks is still on its way there: the app's own motion follows
   // prefers-reduced-motion (motion.ts), and the stylesheet stops every CSS transition and animation besides.
-  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
-  await context.addInitScript(() =>
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion ? "no-preference" : "reduce" });
+  if (!motion)
+    await context.addInitScript(() =>
     addEventListener("DOMContentLoaded", () => {
       const still = document.head.appendChild(document.createElement("style"));
       still.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }";

@@ -240,7 +240,8 @@ test("the first start's Quiver Launcher 3 step says what comes over, then offers
 });
 
 test("the welcome's new features are slides: arrows and dots pick one, and they move on by themselves until one's picked", async () => {
-  const first = await openApp({ state: { settings: { setupDone: false } } });
+  // They move on by themselves only for a player who hasn't asked for less motion (setup.tsx).
+  const first = await openApp({ state: { settings: { setupDone: false } }, motion: true });
   try {
     const { page } = first;
     const tour = page.getByRole("region", { name: "New in Quiver Launcher 4" });
