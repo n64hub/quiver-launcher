@@ -27,7 +27,15 @@ export async function openApp({ state = {}, width = 1280, height = 800, maximize
   const { browser, url } = await shared;
   const api = await startMockApi();
   prepare?.(api);
-  const context = await browser.newContext({ viewport: { width, height } });
+  // Nothing animates, so nothing a test checks is still on its way there: the app's own motion follows
+  // prefers-reduced-motion (motion.ts), and the stylesheet stops every CSS transition and animation besides.
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
+  await context.addInitScript(() =>
+    addEventListener("DOMContentLoaded", () => {
+      const still = document.head.appendChild(document.createElement("style"));
+      still.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }";
+    }),
+  );
   // A wrong selector fails in good time, rather than after Playwright's usual 30 seconds.
   context.setDefaultTimeout(10000);
   // But a first load can take far longer, each test file's server preparing the launcher's files at once.
