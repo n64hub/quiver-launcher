@@ -1,6 +1,6 @@
 /**
  * The library's Hidden tab counts the cards it lists (issue 761): not an app hidden and then taken out of the library,
- * and a game's ports as one card where Combine same game stacks them.
+ * and a game's ports as one card where Combine same game stacks them (not in the List layout, whose rows it never stacks).
  */
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
@@ -42,6 +42,22 @@ for (const [what, settings, shows] of [
     }
   });
 }
+
+test("the List layout doesn't stack a game's ports, nor count them as one", async () => {
+  const hidden = ["entry_test-port", "entry_test-remake"];
+  const s = await openApp({ state: state({ hidden, library: { byGame: true, layout: "sidebar" } }), width: 1920 });
+  const { page } = s;
+  const show = page.locator(".library-sidebar select").first();
+  try {
+    await page.locator(".sidebar-row[data-slug='tampered-port']").waitFor();
+    await show.selectOption({ label: "Hidden (2)" });
+    await page.locator(".sidebar-row[data-slug='tampered-port']").waitFor({ state: "detached" });
+    assert.deepEqual(await page.$$eval(".sidebar-row[data-slug]", (els) => els.map((el) => el.dataset.slug).sort()), ["test-port", "test-remake"]);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
 
 test("with only removed apps' ids hidden there's no Hidden tab", async () => {
   const s = await openApp({ state: state({ hidden: ["entry_removed-since"] }) });
