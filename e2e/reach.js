@@ -42,8 +42,7 @@ export function install(app) {
       const fold = el.closest(".clipped");
       return !!fold && el.getBoundingClientRect().bottom > fold.getBoundingClientRect().bottom;
     };
-    // Not what is hidden or inert, which the app's d-pad passes by too (spatial.ts's shown).
-    const visible = (el) => el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !folded(el) && !el.closest("[hidden], [inert], details:not([open]) > :not(summary)");
+    const visible = (el) => el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !folded(el) && !el.closest("details:not([open]) > :not(summary)");
     const candidates = () => [...scope().querySelectorAll(FOCUSABLE)].filter(visible);
     const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
