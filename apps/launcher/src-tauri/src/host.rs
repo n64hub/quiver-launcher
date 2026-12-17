@@ -5,6 +5,12 @@
 //! Deck, Flatpak stops at a symbol the AppImage's older GLib lacks, so a page
 //! never reached the browser (a Flatpak), a Flatpak app wouldn't install, and
 //! an app started from Quiver ran with the wrong libraries.
+//!
+//! The AppImage's loader (sharun) also takes LD_PRELOAD out, so that what Steam preloads for a game isn't loaded into
+//! Quiver, which runs on the AppImage's own libraries. Steam's overlay comes that way, and the game a Steam shortcut
+//! starts through Quiver needs it back: without it the game had no overlay and kept the desktop's controller settings,
+//! not the shortcut's. So the AppImage's runtime, which starts before the loader, keeps it as
+//! QUIVER_LD_PRELOAD (scripts/tauri-cef.sh), and a program of the system's gets it back as LD_PRELOAD.
 use std::ffi::OsStr;
 use std::process::{Command, Stdio};
 
@@ -18,10 +24,21 @@ pub fn changes() -> Vec<(String, Option<String>)> {
     }
 }
 
+/// LD_PRELOAD as it was before the AppImage's loader took it out, which the AppImage's runtime keeps here.
+const KEPT_PRELOAD: &str = "QUIVER_LD_PRELOAD";
+
 fn restored(vars: impl Iterator<Item = (String, String)>, appdir: &str) -> Vec<(String, Option<String>)> {
     let appdir = appdir.trim_end_matches('/');
     let inside = |entry: &str| entry == appdir || entry.starts_with(&format!("{appdir}/"));
-    vars.filter_map(|(name, value)| {
+    let vars: Vec<(String, String)> = vars.collect();
+    // Unless the player kept LD_PRELOAD in the AppImage too (sharun's SHARUN_ALLOW_LD_PRELOAD).
+    let preloads = vars.iter().any(|(name, _)| name == "LD_PRELOAD");
+    let kept = vars.iter().find(|(name, _)| name == KEPT_PRELOAD).map(|(_, value)| value.clone());
+    let preload = kept.filter(|value| !preloads && !value.trim().is_empty()).map(|value| ("LD_PRELOAD".to_string(), Some(value)));
+    let restored = vars.into_iter().filter_map(|(name, value)| {
+        if name == KEPT_PRELOAD {
+            return Some((name, None));
+        }
         // The AppImage's own, which a program it starts would take as about itself.
         if ["APPDIR", "APPIMAGE", "ARGV0", "OWD"].contains(&name.as_str()) {
             return Some((name, None));
@@ -35,8 +52,8 @@ fn restored(vars: impl Iterator<Item = (String, String)>, appdir: &str) -> Vec<(
         let entries: Vec<&str> = value.split(':').filter(|entry| !entry.is_empty() && !inside(entry)).collect();
         let rest: Vec<&str> = entries.iter().enumerate().filter(|&(i, entry)| !entries[i + 1..].contains(entry)).map(|(_, entry)| *entry).collect();
         Some((name, (!rest.is_empty()).then(|| rest.join(":"))))
-    })
-    .collect()
+    });
+    restored.chain(preload).collect()
 }
 
 /// A program of the system's, to start with the system's environment.
@@ -119,5 +136,30 @@ mod tests {
                 ("XDG_DATA_DIRS".into(), Some("/var/lib/flatpak/exports/share:/usr/share".into())),
             ]
         );
+    }
+
+    #[test]
+    fn gives_back_what_steam_preloaded_which_the_appimage_took_out() {
+        let vars = |extra: &[(&str, &str)]| {
+            let mut vars = vec![("APPDIR".to_string(), "/tmp/.mount_Q".to_string())];
+            vars.extend(extra.iter().map(|(n, v)| (n.to_string(), v.to_string())));
+            let mut changes = restored(vars.into_iter(), "/tmp/.mount_Q");
+            changes.sort();
+            changes
+        };
+        let overlay = "/home/p/.local/share/Steam/ubuntu12_32/gameoverlayrenderer.so:/home/p/.local/share/Steam/ubuntu12_64/gameoverlayrenderer.so";
+        assert_eq!(
+            vars(&[("QUIVER_LD_PRELOAD", overlay)]),
+            vec![("APPDIR".into(), None), ("LD_PRELOAD".into(), Some(overlay.into())), ("QUIVER_LD_PRELOAD".into(), None)]
+        );
+        // Started with nothing preloaded, outside Steam: the runtime kept nothing.
+        assert_eq!(vars(&[("QUIVER_LD_PRELOAD", "")]), vec![("APPDIR".into(), None), ("QUIVER_LD_PRELOAD".into(), None)]);
+        // The player kept LD_PRELOAD in the AppImage itself: it stays as it is.
+        assert_eq!(
+            vars(&[("QUIVER_LD_PRELOAD", overlay), ("LD_PRELOAD", "/usr/lib/libmine.so")]),
+            vec![("APPDIR".into(), None), ("QUIVER_LD_PRELOAD".into(), None)]
+        );
+        // An AppImage built before it kept anything.
+        assert_eq!(vars(&[]), vec![("APPDIR".into(), None)]);
     }
 }
