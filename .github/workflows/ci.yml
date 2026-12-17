@@ -174,7 +174,10 @@ jobs:
   mac:
     needs: changes
     if: needs.changes.outputs.native == 'true'
-    runs-on: macos-latest
+    # Intel, not macos-latest (Apple chip): neither check depends on the chip, and GitHub's Apple-chip
+    # pool went hours on 2026-12-15..17 without handing this repo a machine ("not acquired by Runner of
+    # type hosted"), while macos-15-intel started within seconds. GitHub keeps this image until Aug 2027.
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
