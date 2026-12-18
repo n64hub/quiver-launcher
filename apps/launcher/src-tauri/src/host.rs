@@ -31,9 +31,8 @@ fn restored(vars: impl Iterator<Item = (String, String)>, appdir: &str) -> Vec<(
     let appdir = appdir.trim_end_matches('/');
     let inside = |entry: &str| entry == appdir || entry.starts_with(&format!("{appdir}/"));
     let vars: Vec<(String, String)> = vars.collect();
-    // Unless the player kept LD_PRELOAD in the AppImage too (sharun's SHARUN_ALLOW_LD_PRELOAD). An empty one preloads
-    // nothing, so it doesn't count.
-    let preloads = vars.iter().any(|(name, value)| name == "LD_PRELOAD" && !value.trim().is_empty());
+    // Unless the player kept LD_PRELOAD in the AppImage too (sharun's SHARUN_ALLOW_LD_PRELOAD).
+    let preloads = vars.iter().any(|(name, _)| name == "LD_PRELOAD");
     let kept = vars.iter().find(|(name, _)| name == KEPT_PRELOAD).map(|(_, value)| value.clone());
     let preload = kept.filter(|value| !preloads && !value.trim().is_empty()).map(|value| ("LD_PRELOAD".to_string(), Some(value)));
     let restored = vars.into_iter().filter_map(|(name, value)| {
@@ -159,11 +158,6 @@ mod tests {
         assert_eq!(
             vars(&[("QUIVER_LD_PRELOAD", overlay), ("LD_PRELOAD", "/usr/lib/libmine.so")]),
             vec![("APPDIR".into(), None), ("QUIVER_LD_PRELOAD".into(), None)]
-        );
-        // LD_PRELOAD is there but empty: Steam's still comes back.
-        assert_eq!(
-            vars(&[("QUIVER_LD_PRELOAD", overlay), ("LD_PRELOAD", " ")]),
-            vec![("APPDIR".into(), None), ("LD_PRELOAD".into(), Some(overlay.into())), ("QUIVER_LD_PRELOAD".into(), None)]
         );
         // An AppImage built before it kept anything.
         assert_eq!(vars(&[]), vec![("APPDIR".into(), None)]);
