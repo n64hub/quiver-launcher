@@ -115,20 +115,27 @@ test("a Browse card's Read the README: the page opens at it, and the d-pad reads
 test("moving by a controller, nothing on a card eases, and a shelf glides along rather than jumping a card at a time", async () => {
   // WebKitGTK gives what eases a layer of its own while it does, and the cards it overlaps too, which on a Steam Deck
   // showed black for a frame, or another card's art.
-  const easing = () =>
-    app.execute(() => {
-      // Without reach.js's sheet that stills everything for the other tests, which would hide what this looks for.
-      const still = document.querySelector("style[data-reach-still]");
-      if (still) still.disabled = true;
-      const found = [];
-      for (const el of document.querySelectorAll(".entry-card, .entry-card *")) {
-        const style = getComputedStyle(el);
-        const moving = style.transitionDuration.split(",").some((d) => parseFloat(d) > 0) || style.animationName !== "none";
-        if (moving) found.push(`${el.className || el.tagName} in ${el.closest(".entry-card")?.getAttribute("data-slug")}`);
-      }
-      if (still) still.disabled = false;
-      return [...new Set(found)];
-    });
+  // Looked at as a player who hasn't asked for less motion sees it: without app.js's reduced motion and the sheet that
+  // stills everything for the other tests, either of which would hide what this looks for.
+  const easing = async () => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    try {
+      return await app.execute(() => {
+        const still = document.querySelector("style[data-still]");
+        still.disabled = true;
+        const found = [];
+        for (const el of document.querySelectorAll(".entry-card, .entry-card *")) {
+          const style = getComputedStyle(el);
+          const moving = style.transitionDuration.split(",").some((d) => parseFloat(d) > 0) || style.animationName !== "none";
+          if (moving) found.push(`${el.className || el.tagName} in ${el.closest(".entry-card")?.getAttribute("data-slug")}`);
+        }
+        still.disabled = false;
+        return [...new Set(found)];
+      });
+    } finally {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+    }
+  };
   await reach.press(app, "DPadRight");
   assert.deepEqual(await easing(), [], "the library's cards");
 
@@ -147,7 +154,7 @@ test("moving by a controller, nothing on a card eases, and a shelf glides along 
     await new Promise(requestAnimationFrame);
     el.querySelector(".card-open").focus();
     await new Promise(requestAnimationFrame);
-    // With the motion reach.js turns off for the other tests, so the scroll eases.
+    // With the motion app.js turns off for the other tests, so the scroll eases.
     const still = window.matchMedia;
     window.matchMedia = (query) => (/prefers-reduced-motion/.test(query) ? { matches: false, media: query } : still(query));
     const seen = [el.scrollLeft];
