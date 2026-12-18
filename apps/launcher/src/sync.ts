@@ -111,6 +111,30 @@ export function changesFrom(local: LibraryItem[], account: string): Change[] {
 }
 
 /**
+ * The player's name, cover and pictures for an app. A signed-in app's name and
+ * cover are saved to the account when they change; its pictures stay on this
+ * device, so changing only those leaves nothing to save.
+ */
+export function customized(item: LibraryItem, { name, cover, pictures }: Pick<NonNullable<LibraryItem["overrides"]>, "name" | "cover" | "pictures">): LibraryItem {
+  const was = item.overrides ?? {};
+  const changed = { ...(name !== was.name ? { name: true } : {}), ...(cover !== was.cover ? { cover: true } : {}) };
+  const pending = item.account && Object.keys(changed).length ? { ...item.pending, ...changed } : item.pending;
+  return { ...item, overrides: { ...was, name, cover, pictures }, pending };
+}
+
+/**
+ * After saving `sent` to the account: an app whose change is still the one
+ * sent has nothing left to save, and a removal that reached its account
+ * leaves. One changed again meanwhile is saved again; one only replaced (new
+ * pictures, the account's copy folded in) is not.
+ */
+export function afterSaving(local: LibraryItem[], sent: Change[], account: string): LibraryItem[] {
+  const was = new Map(sent.map((c) => [c.key, JSON.stringify(c)]));
+  const done = new Set(changesFrom(local, account).filter((c) => was.get(c.key) === JSON.stringify(c)).map((c) => c.key));
+  return local.flatMap((i) => (!done.has(i.id) ? [i] : i.removed ? [] : [{ ...i, pending: undefined }]));
+}
+
+/**
  * A playlist in the library (a collection, on the site). It shows the apps
  * picked for it by hand, and the apps that match every filter it sets: any of
  * its tags (the player's or the catalog's), consoles (or a maker's, as

@@ -20,7 +20,7 @@ import { cameAfter, fromSite, scanAsks, installedAssetName, installedFile, inste
 import { captureError, captureFailure, captureSetupFailure, failureKind, Problem, reasonOf, reportStartupFailure, setTelemetryAppsDir, setTelemetryAppsFolders, telemetryChoice, track, type TelemetryContext } from "./telemetry";
 import { appsDueToday, appsOnComputer, librarySummary } from "./usage-summary";
 import { AccountProvider, useAccount } from "./account";
-import { applyServer, applyServerCollections, changesFrom, hasFilters, joinAccount, matches, newKey, reordered, syncableCustom, withoutApp, type Collection } from "./sync";
+import { afterSaving, applyServer, applyServerCollections, changesFrom, customized, hasFilters, joinAccount, matches, newKey, reordered, syncableCustom, withoutApp, type Collection } from "./sync";
 import type { Platform } from "./platforms";
 import { setBindings, setScrolling, type Bindings } from "./spatial";
 import { musicForGame } from "./music";
@@ -2685,15 +2685,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     const changes = userId ? changesFrom(allItems, userId) : [];
     if (!userId || !changes.length || pushing.current) return;
     pushing.current = true;
-    const sent = new Set(allItems.filter((i) => i.pending && i.account === userId && (!i.custom || syncableCustom(i.custom))));
     (async () => {
       // Refused changes come back; they can't succeed by retrying, so they count as done too.
       for (let i = 0; i < changes.length; i += 100) await account.save(changes.slice(i, i + 100));
     })()
-      .then(() =>
-        // Untouched since sending: done. A removal that reached its account is gone.
-        setLibrary((l) => l.flatMap((i) => (!sent.has(i) ? [i] : i.removed ? [] : [{ ...i, pending: undefined }]))),
-      )
+      .then(() => setLibrary((l) => afterSaving(l, changes, userId)))
       .catch(() => {})
       .finally(() => (pushing.current = false));
   }, [allItems, userId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3754,17 +3750,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         return { ...c, [id]: entry };
       });
     },
-    customize: (id, { name, cover, pictures }) =>
-      setLibrary((l) =>
-        l.map((i) => {
-          if (i.id !== id) return i;
-          const was = i.overrides ?? {};
-          const pending = i.account
-            ? { ...i.pending, ...(name !== was.name ? { name: true } : {}), ...(cover !== was.cover ? { cover: true } : {}) }
-            : i.pending;
-          return { ...i, overrides: { ...was, name, cover, pictures }, pending };
-        }),
-      ),
+    customize: (id, overrides) => setLibrary((l) => l.map((i) => (i.id !== id ? i : customized(i, overrides)))),
     unsynced: userId ? changesFrom(allItems, userId).length : 0,
     async signOut() {
       track("signed_out");

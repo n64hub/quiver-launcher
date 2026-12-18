@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { LibraryItem } from "./store";
-import { applyServer, applyServerCollections, changesFrom, hasFilters, inCollection, joinAccount, matches, movedKey, reordered, syncableCustom, withoutApp, type Collection, type ServerItem } from "./sync";
+import { afterSaving, applyServer, applyServerCollections, changesFrom, customized, hasFilters, inCollection, joinAccount, matches, movedKey, reordered, syncableCustom, withoutApp, type Collection, type ServerItem } from "./sync";
 
 const item = (id: string, extra: Partial<LibraryItem> = {}): LibraryItem => ({ id, slug: id, addedAt: 1, ...extra });
 const server = (key: string, extra: Partial<ServerItem> = {}): ServerItem => ({
@@ -256,4 +256,31 @@ test("mutation-hardened sync invariants: pending tags, custom hosts, removal/cus
   const [nRemoved, nFollowed] = withoutApp([removedList, followedList], "app1", "me");
   expect(nRemoved).toBe(removedList);
   expect(nFollowed).toBe(followedList);
+});
+
+test("changing only an app's pictures leaves nothing to save to the account", () => {
+  const before = item("a", { account: "me", overrides: { name: "Mine", cover: "https://x/c.png" } });
+  const after = customized(before, { name: "Mine", cover: "https://x/c.png", pictures: { cover: "art://cover.png" } });
+  expect(after.overrides?.pictures).toEqual({ cover: "art://cover.png" });
+  expect(after.pending).toBeUndefined();
+  expect(changesFrom([after], "me")).toEqual([]);
+});
+
+test("customizing a signed-in app saves the name and cover that changed, on top of what was waiting", () => {
+  const before = item("a", { account: "me", overrides: { name: "Mine" }, pending: { tags: true } });
+  const after = customized(before, { name: "Renamed", cover: undefined, pictures: undefined });
+  expect(after.pending).toEqual({ tags: true, name: true });
+  expect(customized(item("b"), { name: "Guest" }).pending).toBeUndefined();
+});
+
+test("a saved change is done even if the app was replaced meanwhile, and one changed again is saved again", () => {
+  const renamed = item("a", { account: "me", overrides: { name: "One" }, pending: { name: true } });
+  const removed = item("b", { account: "me", removed: true, pending: { removed: true } });
+  const sent = changesFrom([renamed, removed], "me");
+  // While saving: new pictures for a (a new object, same change), and c renamed.
+  const now = [customized(renamed, { name: "One", pictures: { cover: "art://cover.png" } }), removed, item("c", { account: "me", overrides: { name: "C" }, pending: { name: true } })];
+  const after = afterSaving(now, sent, "me");
+  expect(after.map((i) => [i.id, i.pending])).toEqual([["a", undefined], ["c", { name: true }]]);
+  const renamedAgain = afterSaving([{ ...renamed, overrides: { name: "Two" } }], sent, "me");
+  expect(changesFrom(renamedAgain, "me")).toEqual([{ key: "a", name: "Two" }]);
 });
