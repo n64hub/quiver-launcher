@@ -1028,8 +1028,8 @@ function BrowsePage({
       if (asking.current === cursor) asking.current = null;
     };
     client
-      // A search orders by relevance.
-      .apps({ ...filters, platforms, search: query, sort: searching ? undefined : filters.sort, cursor, fresh })
+      // A search orders by relevance, a page of 24 as on the site: nearly every search is a page no cache holds.
+      .apps({ ...filters, platforms, search: query, sort: searching ? undefined : filters.sort, cursor, fresh, ...(searching && { limit: SEARCH_PAGE }) })
       .then((page) => {
         if (request !== latest.current) return;
         done();
@@ -4372,6 +4372,9 @@ function SetupPromptDialog({ question }: { question: SetupAsking }) {
     </Dialog>
   );
 }
+
+/** How many apps a page of Browse's search results holds; Show more asks for as many again. */
+const SEARCH_PAGE = 24;
 
 function useDebounced<T>(value: T, ms: number) {
   const [current, setCurrent] = useState(value);
