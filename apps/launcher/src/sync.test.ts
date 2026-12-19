@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { LibraryItem } from "./store";
-import { afterSaving, applyServer, applyServerCollections, changesFrom, customized, hasFilters, inCollection, joinAccount, matches, movedKey, reordered, syncableCustom, withoutApp, type Collection, type ServerItem } from "./sync";
+import { afterSaving, applyServer, applyServerCollections, changesFrom, customized, followLibrary, hasFilters, inCollection, joinAccount, matches, movedKey, reordered, syncableCustom, withoutApp, type Collection, type ServerItem } from "./sync";
 
 const item = (id: string, extra: Partial<LibraryItem> = {}): LibraryItem => ({ id, slug: id, addedAt: 1, ...extra });
 const server = (key: string, extra: Partial<ServerItem> = {}): ServerItem => ({
@@ -283,4 +283,72 @@ test("a saved change is done even if the app was replaced meanwhile, and one cha
   expect(after.map((i) => [i.id, i.pending])).toEqual([["a", undefined], ["c", { name: true }]]);
   const renamedAgain = afterSaving([{ ...renamed, overrides: { name: "Two" } }], sent, "me");
   expect(changesFrom(renamedAgain, "me")).toEqual([{ key: "a", name: "Two" }]);
+});
+
+/** A Convex client stand-in: each watch's result is set by hand, and the open watches are listed. */
+function fakeClient() {
+  const watches: { query: string; args: Record<string, unknown>; result: unknown; update?: () => void; stopped: boolean }[] = [];
+  const client = {
+    watchQuery(query: string, args: Record<string, unknown>) {
+      const w: (typeof watches)[number] = { query, args, result: undefined, stopped: false };
+      watches.push(w);
+      return {
+        onUpdate: (callback: () => void) => {
+          w.update = callback;
+          return () => (w.stopped = true);
+        },
+        localQueryResult: () => {
+          if (w.result instanceof Error) throw w.result;
+          return w.result;
+        },
+      };
+    },
+  };
+  const open = () => watches.filter((w) => !w.stopped);
+  const answer = (result: unknown) => {
+    const [w] = open();
+    w.result = result;
+    w.update?.();
+  };
+  return { client, open, answer };
+}
+const row = (key: string, updatedAt: number): ServerItem => ({ key, entryId: key, slug: key, removed: false, updatedAt });
+
+test("follows the whole library once, then only what changed since the newest item", () => {
+  const { client, open, answer } = fakeClient();
+  const got: ServerItem[][] = [];
+  const stop = followLibrary(client, { changes: "changes", list: "list" }, (items) => got.push(items));
+  expect(open().map((w) => [w.query, w.args])).toEqual([["changes", { since: 0 }]]);
+
+  answer([row("a", 100), row("b", 300)]);
+  expect(got).toEqual([[row("a", 100), row("b", 300)]]);
+  expect(open().map((w) => [w.query, w.args])).toEqual([["changes", { since: 300 }]]);
+
+  // The site sends the last items again (within its minute): nothing new to follow.
+  answer([row("b", 300)]);
+  expect(open().map((w) => w.args)).toEqual([{ since: 300 }]);
+  // A change hands on the whole library, so React folding two calls into one loses nothing.
+  answer([row("b", 300), row("a", 400)]);
+  expect(got.at(-1)).toEqual([row("a", 400), row("b", 300)]);
+  expect(open().map((w) => w.args)).toEqual([{ since: 400 }]);
+  answer([row("c", 450)]);
+  expect(got.at(-1)).toEqual([row("a", 400), row("b", 300), row("c", 450)]);
+
+  stop();
+  expect(open()).toEqual([]);
+});
+
+test("follows the whole library on a site without changes, and only there", () => {
+  const { client, open, answer } = fakeClient();
+  const got: ServerItem[][] = [];
+  followLibrary(client, { changes: "changes", list: "list" }, (items) => got.push(items));
+  // Any other failure waits for the next result.
+  answer(new Error("Server Error"));
+  expect(open().map((w) => w.query)).toEqual(["changes"]);
+  answer(new Error("Could not find public function for 'library:changes'"));
+  expect(open().map((w) => [w.query, w.args])).toEqual([["list", {}]]);
+  answer([row("a", 100)]);
+  answer([row("a", 100), row("b", 200)]);
+  expect(got).toEqual([[row("a", 100)], [row("a", 100), row("b", 200)]]);
+  expect(open().map((w) => w.query)).toEqual(["list"]);
 });

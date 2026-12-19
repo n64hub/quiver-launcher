@@ -16,7 +16,7 @@ import type { Feedback, FeedbackSpecs, FeedbackTier, Os } from "@quiverlauncher/
 import { native, type Config } from "./native";
 import { signedOutWhenRefreshFails } from "./auth-client";
 import { errorText } from "./boundary";
-import type { Change, Collection, ServerCollection, ServerItem } from "./sync";
+import { followLibrary, type Change, type Collection, type ServerCollection, type ServerItem } from "./sync";
 import type { CorrectionTopic } from "./corrections";
 import type { OwnSetup, SharedSetup } from "./share-setup";
 import type { CloudApi, CloudBegun, CloudMine, CloudUsage } from "./cloud-saves";
@@ -193,6 +193,8 @@ const fns = {
   myEmail: ref("query", "users:myEmail"),
   me: ref("query", "users:me"),
   list: ref("query", "library:list"),
+  // New on the site: an older one has only list.
+  changes: ref("query", "library:changes"),
   save: ref("mutation", "library:save"),
   collections: ref("query", "libraryCollections:list"),
   saveCollections: ref("mutation", "libraryCollections:save"),
@@ -290,7 +292,19 @@ function ConvexAccountState({
       }
     | null
     | undefined;
-  const items = useQuery(fns.list, isAuthenticated ? {} : "skip") as ServerItem[] | undefined;
+  // Followed once the account is known, so one account's cursor never reads another's library.
+  const accountId = isAuthenticated ? me?._id : undefined;
+  const [library, setLibrary] = useState<{ account: string; items: ServerItem[] }>();
+  useEffect(() => {
+    if (!accountId) return;
+    const stop = followLibrary(client, fns, (items) => setLibrary({ account: accountId, items }));
+    return () => {
+      stop();
+      // Signed out: the next sign-in starts from its own whole read.
+      setLibrary(undefined);
+    };
+  }, [client, accountId]);
+  const items = library?.account === accountId ? library?.items : undefined;
   const collections = useOptionalQuery<ServerCollection[]>(client, fns.collections, isAuthenticated);
   // New on the site: an older one has none.
   const correctionNotices = useOptionalQuery<OwnCorrection[]>(client, fns.correctionNotices, isAuthenticated);

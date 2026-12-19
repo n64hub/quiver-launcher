@@ -84,6 +84,57 @@ export function applyServer(local: LibraryItem[], server: ServerItem[], account:
   return [...items.values()];
 }
 
+/** The part of the Convex client that follows a query. */
+export type QueryWatcher<Q> = {
+  watchQuery(query: Q, args: Record<string, unknown>): { onUpdate(callback: () => void): () => void; localQueryResult(): unknown };
+};
+
+/**
+ * Follows the account's library for applyServer: all of it once, then only
+ * what changed since the newest item had (library.changes), so an edit, or
+ * Convex re-running the query when the sign-in refreshes, no longer re-reads
+ * every app on the site. A site without changes sends the whole library each
+ * time (library.list). Each call hands on the whole library as far as it is
+ * known, so a call React folds into the next one loses nothing. Returns the
+ * stop.
+ */
+export function followLibrary<Q>(client: QueryWatcher<Q>, fns: { changes: Q; list: Q }, onItems: (items: ServerItem[]) => void): () => void {
+  let since = 0;
+  let whole = false;
+  const known = new Map<string, ServerItem>();
+  let stop = () => {};
+  const follow = () => {
+    stop();
+    const watch = whole ? client.watchQuery(fns.list, {}) : client.watchQuery(fns.changes, { since });
+    const read = () => {
+      let items: ServerItem[] | undefined;
+      try {
+        items = watch.localQueryResult() as ServerItem[] | undefined;
+      } catch (e) {
+        // A site without changes: the whole library, as before. Any other failure waits for the next result.
+        if (!whole && /Could not find (public )?function/.test(String(e))) {
+          whole = true;
+          follow();
+        }
+        return;
+      }
+      if (!items) return;
+      if (whole) return onItems(items);
+      for (const item of items) if (item.updatedAt >= (known.get(item.key)?.updatedAt ?? 0)) known.set(item.key, item);
+      onItems([...known.values()]);
+      const newest = items.reduce((n, i) => Math.max(n, i.updatedAt), since);
+      if (newest > since) {
+        since = newest;
+        follow();
+      }
+    };
+    stop = watch.onUpdate(read);
+    read();
+  };
+  follow();
+  return () => stop();
+}
+
 /**
  * Whether the account can store an app from this host. It knows github.com and
  * gitlab.com; a self-hosted GitHub or GitLab, and every other host, stays on
