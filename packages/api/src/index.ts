@@ -612,6 +612,11 @@ const CDN_TYPES = new Set(["port", "tool", "emulator", "game"]);
 const CDN_PLATFORMS = new Set(["windows", "linux", "macos", "android", "ios"]);
 const CDN_PORTABLE = new Set(["psp", "vita", "nds", "3ds", "gb", "gbc", "gba"]);
 
+/** How many of an app's releases (and of its release history) the CDN's file holds. */
+const FILE_PAGE = 100;
+/** Starts a cursor the client makes up for a page cut from a CDN file; never sent to the site. */
+const FILE_CURSOR = "file:";
+
 /**
  * Returns the static R2 CDN key for a pre-rendered catalog shelf/first-page
  * query (matching `convex/cdnPaths.ts`), or null to fall back to the API.
@@ -747,6 +752,34 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
     } catch {
       return { hit: false };
     }
+  }
+  /**
+   * A page of a list the CDN keeps as one file of its first hundred (an app's releases): any shorter page is cut
+   * from that file here rather than asked of the site, whose answer for each size is worked out again and paid for.
+   * The next page of a cut one is a cursor made up here (`FILE_CURSOR` and where it starts), never sent to the site;
+   * the page that reaches the file's end carries the file's own cursor, for the site's pages after it. With the file
+   * out of reach, the site is asked as before, and a made-up cursor asks it for the file's head and keeps its tail.
+   */
+  async function filePage<T>(
+    key: string,
+    label: string,
+    limit: number,
+    cursor: string | null | undefined,
+    site: (limit: number, cursor: string | null) => Promise<Page<T>>,
+  ): Promise<Page<T>> {
+    const offset = !cursor ? 0 : cursor.startsWith(FILE_CURSOR) ? Number(cursor.slice(FILE_CURSOR.length)) : null;
+    const cut = offset !== null && Number.isInteger(offset) && offset >= 0 && offset < FILE_PAGE && Number.isInteger(limit) && limit >= 1;
+    if (!cut) return site(limit, cursor ?? null);
+    const hit = await tryCdn(key, (d) => expectPage<T>(d, label));
+    if (!hit.hit) {
+      if (!offset) return site(limit, null);
+      const page = await site(Math.min(offset + limit, FILE_PAGE), null);
+      return { ...page, items: page.items.slice(offset) };
+    }
+    const file = hit.value;
+    const end = offset + limit;
+    if (end >= file.items.length) return offset ? { ...file, items: file.items.slice(offset) } : file;
+    return { items: file.items.slice(offset, end), nextCursor: `${FILE_CURSOR}${end}`, isDone: false };
   }
   /**
    * When api.quiverlauncher.com gives no answer at all (no connection, a failed
@@ -891,37 +924,24 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
         expectPage<ReleaseStatus>(d, "release-status"),
       );
     },
-    releases: async (slug: string, limit = 5, cursor?: string | null, prereleases?: boolean) => {
-      if (!cursor && limit >= 1 && limit <= 100) {
-        const file = prereleases ? "releases-prereleases.json" : "releases.json";
-        const hit = await tryCdn(`v1/apps/${encodeURIComponent(slug)}/${file}`, (d) => {
-          const page = expectPage<Release>(d, "releases");
-          return limit === 100 || page.items.length <= limit ? page : undefined;
-        });
-        if (hit.hit) return hit.value;
-      }
-      return get<Page<Release>>(
-        `${app(slug)}/releases?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}${prereleases ? "&prereleases=include" : ""}`,
-        undefined,
-        (d) => expectPage<Release>(d, "releases"),
-      );
-    },
+    releases: (slug: string, limit = 5, cursor?: string | null, prereleases?: boolean) =>
+      filePage(`v1/apps/${encodeURIComponent(slug)}/${prereleases ? "releases-prereleases.json" : "releases.json"}`, "releases", limit, cursor, (n, c) =>
+        get<Page<Release>>(
+          `${app(slug)}/releases?limit=${n}${c ? `&cursor=${encodeURIComponent(c)}` : ""}${prereleases ? "&prereleases=include" : ""}`,
+          undefined,
+          (d) => expectPage<Release>(d, "releases"),
+        ),
+      ),
     unverifiedReleases: (slug: string) =>
       get<UnverifiedRelease[]>(`${app(slug)}/unverified-releases`, undefined, (d) => expectItems<UnverifiedRelease>(d, "unverified-releases")),
-    releaseHistory: async (slug: string, limit = 10, cursor?: string | null) => {
-      if (!cursor && limit >= 1 && limit <= 100) {
-        const hit = await tryCdn(`v1/apps/${encodeURIComponent(slug)}/release-history.json`, (d) => {
-          const page = expectPage<HistoryRelease>(d, "release-history");
-          return limit === 100 || page.items.length <= limit ? page : undefined;
-        });
-        if (hit.hit) return hit.value;
-      }
-      return get<Page<HistoryRelease>>(
-        `${app(slug)}/release-history?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-        undefined,
-        (d) => expectPage<HistoryRelease>(d, "release-history"),
-      );
-    },
+    releaseHistory: (slug: string, limit = 10, cursor?: string | null) =>
+      filePage(`v1/apps/${encodeURIComponent(slug)}/release-history.json`, "release-history", limit, cursor, (n, c) =>
+        get<Page<HistoryRelease>>(
+          `${app(slug)}/release-history?limit=${n}${c ? `&cursor=${encodeURIComponent(c)}` : ""}`,
+          undefined,
+          (d) => expectPage<HistoryRelease>(d, "release-history"),
+        ),
+      ),
     reviews: async (slug: string, cursor?: string | null, limit = 12) => {
       if (!cursor && limit >= 1 && limit <= 10) {
         const hit = await tryCdn(`v1/apps/${encodeURIComponent(slug)}/reviews.json`, (d) => {
