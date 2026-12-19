@@ -1001,8 +1001,9 @@ function BrowsePage({
   const searching = Boolean(query.trim());
   // Only the newest request's answer is shown: an older one can arrive after it.
   const latest = useRef(0);
-  // The cursor of the page on its way, if one is.
-  const asking = useRef<string | null>(null);
+  // The later pages asked for since this list's first, each once: a page that came is drawn between frames, and the
+  // Show more still on the screen meanwhile, seen again as cards push it down, asked for it a second time.
+  const askedPages = useRef(new Set<string>());
 
   // The platforms to ask the catalog for: "here" as catalogOs has it, which on Linux is every one (its apps and
   // Windows' run there), narrowed to what runs here once they come (`runs`).
@@ -1010,9 +1011,9 @@ function BrowsePage({
   const platforms = askedOs?.some((p) => !p) ? undefined : [...new Set(askedOs as Os[])];
   /** The catalog's first page, or the one after `cursor`; `fresh` (Refresh) asks the site again rather than the webview's cache. */
   function load(cursor?: string | null, fresh = false) {
-    // A page already on its way isn't asked for again, while its spinner is still to show.
-    if (cursor && asking.current === cursor) return;
-    asking.current = cursor ?? null;
+    if (cursor && askedPages.current.has(cursor)) return;
+    if (cursor) askedPages.current.add(cursor);
+    else askedPages.current = new Set();
     const request = ++latest.current;
     const start = () => {
       setLoading(true);
@@ -1024,15 +1025,11 @@ function BrowsePage({
     // of the last one's list (its Show more) goes with it.
     if (cursor) startTransition(start);
     else start();
-    const done = () => {
-      if (asking.current === cursor) asking.current = null;
-    };
     client
       // A search orders by relevance.
-      .apps({ ...filters, platforms, search: query, sort: searching ? undefined : filters.sort, cursor, fresh })
+      .apps({ ...filters, platforms, search: query, sort: searching ? undefined : filters.sort, cursor, fresh, limit: BROWSE_PAGE })
       .then((page) => {
         if (request !== latest.current) return;
-        done();
         remember(page.items);
         const mine = new Set(libraryNow.current.map((i) => i.id));
         const left = page.items.filter((e) => mine.has(e.id)).map((e) => e.id);
@@ -1040,14 +1037,21 @@ function BrowsePage({
         // Steam Deck. Still loading till they're in, so the last page's Show more doesn't ask for them again.
         startTransition(() => {
           setOwned((o) => new Set([...(cursor ? o : []), ...left]));
-          setPages((p) => (cursor ? [...p, page] : [page]));
+          // Less any app an earlier page has: a first page from the CDN's file can be some minutes older than the
+          // site's next one, and an app whose rating or update moved since comes on both.
+          setPages((p) => {
+            if (!cursor) return [page];
+            const shown = new Set(p.flatMap((q) => q.items.map((e) => e.id)));
+            return [...p, { ...page, items: page.items.filter((e) => !shown.has(e.id)) }];
+          });
           setLoading(false);
           setRefreshing(false);
         });
       })
       .catch(() => {
         if (request !== latest.current) return;
-        done();
+        // Show more asks for it again.
+        if (cursor) askedPages.current.delete(cursor);
         setError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
         setLoading(false);
         setRefreshing(false);
@@ -4372,6 +4376,12 @@ function SetupPromptDialog({ question }: { question: SetupAsking }) {
     </Dialog>
   );
 }
+
+/**
+ * How many apps a page of Browse's catalog holds, as on the site; Show more asks for as many again. A first page of 24
+ * with no search can come from the CDN's file of it (`cdnShelfKey`), and nearly every search is a page no cache holds.
+ */
+const BROWSE_PAGE = 24;
 
 function useDebounced<T>(value: T, ms: number) {
   const [current, setCurrent] = useState(value);

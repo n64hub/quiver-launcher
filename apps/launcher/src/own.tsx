@@ -530,7 +530,7 @@ export function LinkToCatalog({ id }: { id: string }) {
     if (!open) return;
     let live = true;
     const timer = setTimeout(() => {
-      const named = search.trim() ? client.apps({ search: search.trim() }).then((page) => page.items) : Promise.resolve([]);
+      const named = search.trim() ? client.apps({ search: search.trim(), limit: 24 }).then((page) => page.items) : Promise.resolve([]);
       const ofGame = slug ? client.game(slug).then((detail) => detail?.entries ?? []) : Promise.resolve([]);
       Promise.all([ofGame.catch((): Entry[] => []), named.catch((): Entry[] => [])]).then((lists) => {
         if (!live) return;
