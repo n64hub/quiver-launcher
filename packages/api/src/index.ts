@@ -756,10 +756,12 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
   /**
    * A page of a list the CDN keeps as one file of its first hundred (an app's releases): any shorter page is cut
    * from that file here rather than asked of the site, whose answer for each size is worked out again and paid for.
-   * The next page of a cut one is a cursor made up here (`FILE_CURSOR` and the last item's id), never sent to the
-   * site: it goes on after that item in the file as it is then, so a release published or withdrawn between pages
-   * neither repeats one nor skips one. The page reaching the file's end carries the file's own cursor, for the site's
-   * pages after it. With the file out of reach, the site is asked: as before, or for its first hundred to go on in.
+   * The next page of a cut one is a cursor made up here (`FILE_CURSOR`, where the next page starts and the last
+   * item's id), never sent to the site: it goes on after that item in the file as it is then, so a release published
+   * or withdrawn between pages neither repeats one nor skips one; with that item no longer in the file (withdrawn,
+   * pushed past the hundred, or an older copy of the file), from where it was. The page reaching the file's end
+   * carries the file's own cursor, for the site's pages after it. With the file out of reach, the site is asked: as
+   * before, or for its first hundred to go on in.
    */
   async function filePage<T>(
     key: string,
@@ -769,18 +771,17 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
     cursor: string | null | undefined,
     site: (limit: number, cursor: string | null) => Promise<Page<T>>,
   ): Promise<Page<T>> {
-    const after = !cursor ? null : cursor.startsWith(FILE_CURSOR) ? cursor.slice(FILE_CURSOR.length) : undefined;
-    if (after === undefined || !Number.isInteger(limit) || limit < 1) return site(limit, cursor ?? null);
+    const made = cursor?.startsWith(FILE_CURSOR) ? /^(\d+):(.*)$/s.exec(cursor.slice(FILE_CURSOR.length)) : undefined;
+    if ((cursor && !made) || !Number.isInteger(limit) || limit < 1) return site(limit, cursor ?? null);
     const hit = await tryCdn(key, (d) => expectPage<T>(d, label));
-    if (!hit.hit && after === null) return site(limit, null);
+    if (!hit.hit && !made) return site(limit, null);
     const list = hit.hit ? hit.value : await site(FILE_PAGE, null);
-    const from = after === null ? 0 : list.items.findIndex((item) => id(item) === after) + 1;
-    // The item the last page ended on is gone from the list: nothing more can be told apart from what was shown.
-    if (!from && after !== null) return { items: [], nextCursor: null, isDone: true };
+    const found = made ? list.items.findIndex((item) => id(item) === made[2]) : -1;
+    const from = !made ? 0 : found >= 0 ? found + 1 : Number(made[1]);
     const to = from + limit;
     if (to >= list.items.length) return from ? { ...list, items: list.items.slice(from) } : list;
     const items = list.items.slice(from, to);
-    return { items, nextCursor: `${FILE_CURSOR}${id(items[items.length - 1]!)}`, isDone: false };
+    return { items, nextCursor: `${FILE_CURSOR}${to}:${id(items[items.length - 1]!)}`, isDone: false };
   }
   /**
    * When api.quiverlauncher.com gives no answer at all (no connection, a failed
