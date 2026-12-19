@@ -252,12 +252,19 @@ describe("@quiverlauncher/api client", () => {
     await client.releases("zelda", 10, last.nextCursor);
     expect(calls.at(-1)).toBe(`${DEFAULT_API}/apps/zelda/releases?limit=10&cursor=site-after-file`);
 
-    // The file gone between pages: the site is asked for the head, and the made-up cursor's part of it kept.
+    // A release published between pages goes on after the last one shown, not from a place in the list.
+    releases.unshift({ id: "new" });
+    expect(ids(await client.releases("zelda", 2, second.nextCursor))).toEqual(["r9", "r10"]);
+    // The one the last page ended on withdrawn: the list ends rather than repeat or skip any.
+    releases.splice(releases.findIndex((r) => r.id === "r8"), 1);
+    expect(await client.releases("zelda", 2, second.nextCursor)).toEqual({ items: [], nextCursor: null, isDone: true });
+
+    // The file gone between pages: the site is asked for its first hundred, and the list goes on in that.
     cdnUp = false;
-    const fallback = await client.releases("zelda", 4, second.nextCursor);
-    expect(ids(fallback)).toEqual(["r9", "r10", "r11"]);
-    expect(calls.at(-1)).toBe(`${DEFAULT_API}/apps/zelda/releases?limit=13`);
-    expect(fallback.nextCursor).toBe("site-next");
+    const fallback = await client.releases("zelda", 4, first.nextCursor);
+    expect(ids(fallback)).toEqual(["r5", "r6", "r7", "r9"]);
+    expect(calls.at(-1)).toBe(`${DEFAULT_API}/apps/zelda/releases?limit=100`);
+    expect(fallback.nextCursor).toBe("file:r9");
   });
 
   it("cools down CDN on transport failure so blocked networks don't stall repeated calls", async () => {

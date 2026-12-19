@@ -756,30 +756,31 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
   /**
    * A page of a list the CDN keeps as one file of its first hundred (an app's releases): any shorter page is cut
    * from that file here rather than asked of the site, whose answer for each size is worked out again and paid for.
-   * The next page of a cut one is a cursor made up here (`FILE_CURSOR` and where it starts), never sent to the site;
-   * the page that reaches the file's end carries the file's own cursor, for the site's pages after it. With the file
-   * out of reach, the site is asked as before, and a made-up cursor asks it for the file's head and keeps its tail.
+   * The next page of a cut one is a cursor made up here (`FILE_CURSOR` and the last item's id), never sent to the
+   * site: it goes on after that item in the file as it is then, so a release published or withdrawn between pages
+   * neither repeats one nor skips one. The page reaching the file's end carries the file's own cursor, for the site's
+   * pages after it. With the file out of reach, the site is asked: as before, or for its first hundred to go on in.
    */
   async function filePage<T>(
     key: string,
     label: string,
+    id: (item: T) => string,
     limit: number,
     cursor: string | null | undefined,
     site: (limit: number, cursor: string | null) => Promise<Page<T>>,
   ): Promise<Page<T>> {
-    const offset = !cursor ? 0 : cursor.startsWith(FILE_CURSOR) ? Number(cursor.slice(FILE_CURSOR.length)) : null;
-    const cut = offset !== null && Number.isInteger(offset) && offset >= 0 && offset < FILE_PAGE && Number.isInteger(limit) && limit >= 1;
-    if (!cut) return site(limit, cursor ?? null);
+    const after = !cursor ? null : cursor.startsWith(FILE_CURSOR) ? cursor.slice(FILE_CURSOR.length) : undefined;
+    if (after === undefined || !Number.isInteger(limit) || limit < 1) return site(limit, cursor ?? null);
     const hit = await tryCdn(key, (d) => expectPage<T>(d, label));
-    if (!hit.hit) {
-      if (!offset) return site(limit, null);
-      const page = await site(Math.min(offset + limit, FILE_PAGE), null);
-      return { ...page, items: page.items.slice(offset) };
-    }
-    const file = hit.value;
-    const end = offset + limit;
-    if (end >= file.items.length) return offset ? { ...file, items: file.items.slice(offset) } : file;
-    return { items: file.items.slice(offset, end), nextCursor: `${FILE_CURSOR}${end}`, isDone: false };
+    if (!hit.hit && after === null) return site(limit, null);
+    const list = hit.hit ? hit.value : await site(FILE_PAGE, null);
+    const from = after === null ? 0 : list.items.findIndex((item) => id(item) === after) + 1;
+    // The item the last page ended on is gone from the list: nothing more can be told apart from what was shown.
+    if (!from && after !== null) return { items: [], nextCursor: null, isDone: true };
+    const to = from + limit;
+    if (to >= list.items.length) return from ? { ...list, items: list.items.slice(from) } : list;
+    const items = list.items.slice(from, to);
+    return { items, nextCursor: `${FILE_CURSOR}${id(items[items.length - 1]!)}`, isDone: false };
   }
   /**
    * When api.quiverlauncher.com gives no answer at all (no connection, a failed
@@ -925,7 +926,7 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
       );
     },
     releases: (slug: string, limit = 5, cursor?: string | null, prereleases?: boolean) =>
-      filePage(`v1/apps/${encodeURIComponent(slug)}/${prereleases ? "releases-prereleases.json" : "releases.json"}`, "releases", limit, cursor, (n, c) =>
+      filePage(`v1/apps/${encodeURIComponent(slug)}/${prereleases ? "releases-prereleases.json" : "releases.json"}`, "releases", (r) => r.id, limit, cursor, (n, c) =>
         get<Page<Release>>(
           `${app(slug)}/releases?limit=${n}${c ? `&cursor=${encodeURIComponent(c)}` : ""}${prereleases ? "&prereleases=include" : ""}`,
           undefined,
@@ -935,7 +936,7 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
     unverifiedReleases: (slug: string) =>
       get<UnverifiedRelease[]>(`${app(slug)}/unverified-releases`, undefined, (d) => expectItems<UnverifiedRelease>(d, "unverified-releases")),
     releaseHistory: (slug: string, limit = 10, cursor?: string | null) =>
-      filePage(`v1/apps/${encodeURIComponent(slug)}/release-history.json`, "release-history", limit, cursor, (n, c) =>
+      filePage(`v1/apps/${encodeURIComponent(slug)}/release-history.json`, "release-history", (r) => r.releaseId, limit, cursor, (n, c) =>
         get<Page<HistoryRelease>>(
           `${app(slug)}/release-history?limit=${n}${c ? `&cursor=${encodeURIComponent(c)}` : ""}`,
           undefined,
