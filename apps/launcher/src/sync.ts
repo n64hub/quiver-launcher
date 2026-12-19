@@ -84,6 +84,52 @@ export function applyServer(local: LibraryItem[], server: ServerItem[], account:
   return [...items.values()];
 }
 
+/** The part of the Convex client that follows a query. */
+export type QueryWatcher<Q> = {
+  watchQuery(query: Q, args: Record<string, unknown>): { onUpdate(callback: () => void): () => void; localQueryResult(): unknown };
+};
+
+/**
+ * Follows the account's library for applyServer: all of it once, then only
+ * what changed since the newest item had (library.changes), so an edit, or
+ * Convex re-running the query when the sign-in refreshes, no longer re-reads
+ * every app on the site. A site without changes sends the whole library each
+ * time (library.list). Returns the stop.
+ */
+export function followLibrary<Q>(client: QueryWatcher<Q>, fns: { changes: Q; list: Q }, onItems: (items: ServerItem[]) => void): () => void {
+  let since = 0;
+  let whole = false;
+  let stop = () => {};
+  const follow = () => {
+    stop();
+    const watch = whole ? client.watchQuery(fns.list, {}) : client.watchQuery(fns.changes, { since });
+    const read = () => {
+      let items: ServerItem[] | undefined;
+      try {
+        items = watch.localQueryResult() as ServerItem[] | undefined;
+      } catch {
+        // No changes on this site (or it failed): the whole library, as before.
+        if (!whole) {
+          whole = true;
+          follow();
+        }
+        return;
+      }
+      if (!items) return;
+      onItems(items);
+      const newest = items.reduce((n, i) => Math.max(n, i.updatedAt), since);
+      if (!whole && newest > since) {
+        since = newest;
+        follow();
+      }
+    };
+    stop = watch.onUpdate(read);
+    read();
+  };
+  follow();
+  return () => stop();
+}
+
 /**
  * Whether the account can store an app from this host. It knows github.com and
  * gitlab.com; a self-hosted GitHub or GitLab, and every other host, stays on
