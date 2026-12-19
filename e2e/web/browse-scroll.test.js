@@ -60,6 +60,11 @@ test("the next page is asked for before Show more is on the screen", async () =>
 });
 
 test("asking for the next page doesn't hold the stick's scrolling up", async () => {
+  // A page past the first, so what the stick scrolls over as it asks is the catalog's cards, as it is from then on, not
+  // still the front page's shelves above the first page's 24.
+  const had = await gridCards();
+  await showMoreBelow(1.5);
+  await morePast(had);
   // Its answer waits till the page has said it's coming (its spinner), so the two can't come at once.
   let answer;
   const answered = new Promise((resolve) => (answer = resolve));
