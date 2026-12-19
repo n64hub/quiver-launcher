@@ -48,3 +48,30 @@ test("typing a word asks for one search, 24 apps a page, and Show more each next
     [null, "24", "48"],
   );
 });
+
+test("an app that comes again on the next page, as one moved in the order between them can, shows once", async () => {
+  await page.reload();
+  await page.getByRole("button", { name: "Discover" }).first().click();
+  // The second page also has the first page's first app, as a first page some minutes older than it can.
+  let again;
+  await page.route(/\/api\/v1\/apps\?.*search=app.*cursor=24/, async (route) => {
+    const first = new URL(route.request().url());
+    first.searchParams.delete("cursor");
+    again = (await (await route.fetch({ url: String(first) })).json()).items[0];
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, items: [again, ...body.items] } });
+  });
+  try {
+    await page.getByRole("textbox", { name: "Search the catalog" }).fill("app");
+    const cards = page.locator("article[data-slug]");
+    await s.until(() => again);
+    await s.until(async () => (await cards.count()) > 24);
+    await page.waitForTimeout(300);
+    const slugs = await cards.evaluateAll((all) => all.map((a) => a.dataset.slug));
+    assert.ok(slugs.includes(again.slug));
+    assert.equal(new Set(slugs).size, slugs.length, "each app once");
+  } finally {
+    await page.unrouteAll({ behavior: "wait" });
+  }
+});

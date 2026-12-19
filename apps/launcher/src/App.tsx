@@ -1037,7 +1037,13 @@ function BrowsePage({
         // Steam Deck. Still loading till they're in, so the last page's Show more doesn't ask for them again.
         startTransition(() => {
           setOwned((o) => new Set([...(cursor ? o : []), ...left]));
-          setPages((p) => (cursor ? [...p, page] : [page]));
+          // Less any app an earlier page has: a first page from the CDN's file can be some minutes older than the
+          // site's next one, and an app whose rating or update moved since comes on both.
+          setPages((p) => {
+            if (!cursor) return [page];
+            const shown = new Set(p.flatMap((q) => q.items.map((e) => e.id)));
+            return [...p, { ...page, items: page.items.filter((e) => !shown.has(e.id)) }];
+          });
           setLoading(false);
           setRefreshing(false);
         });
