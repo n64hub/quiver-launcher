@@ -94,11 +94,14 @@ export type QueryWatcher<Q> = {
  * what changed since the newest item had (library.changes), so an edit, or
  * Convex re-running the query when the sign-in refreshes, no longer re-reads
  * every app on the site. A site without changes sends the whole library each
- * time (library.list). Returns the stop.
+ * time (library.list). Each call hands on the whole library as far as it is
+ * known, so a call React folds into the next one loses nothing. Returns the
+ * stop.
  */
 export function followLibrary<Q>(client: QueryWatcher<Q>, fns: { changes: Q; list: Q }, onItems: (items: ServerItem[]) => void): () => void {
   let since = 0;
   let whole = false;
+  const known = new Map<string, ServerItem>();
   let stop = () => {};
   const follow = () => {
     stop();
@@ -107,18 +110,20 @@ export function followLibrary<Q>(client: QueryWatcher<Q>, fns: { changes: Q; lis
       let items: ServerItem[] | undefined;
       try {
         items = watch.localQueryResult() as ServerItem[] | undefined;
-      } catch {
-        // No changes on this site (or it failed): the whole library, as before.
-        if (!whole) {
+      } catch (e) {
+        // A site without changes: the whole library, as before. Any other failure waits for the next result.
+        if (!whole && /Could not find (public )?function/.test(String(e))) {
           whole = true;
           follow();
         }
         return;
       }
       if (!items) return;
-      onItems(items);
+      if (whole) return onItems(items);
+      for (const item of items) if (item.updatedAt >= (known.get(item.key)?.updatedAt ?? 0)) known.set(item.key, item);
+      onItems([...known.values()]);
       const newest = items.reduce((n, i) => Math.max(n, i.updatedAt), since);
-      if (!whole && newest > since) {
+      if (newest > since) {
         since = newest;
         follow();
       }

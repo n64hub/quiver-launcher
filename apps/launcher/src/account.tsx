@@ -297,7 +297,12 @@ function ConvexAccountState({
   const [library, setLibrary] = useState<{ account: string; items: ServerItem[] }>();
   useEffect(() => {
     if (!accountId) return;
-    return followLibrary(client, fns, (items) => setLibrary({ account: accountId, items }));
+    const stop = followLibrary(client, fns, (items) => setLibrary({ account: accountId, items }));
+    return () => {
+      stop();
+      // Signed out: the next sign-in starts from its own whole read.
+      setLibrary(undefined);
+    };
   }, [client, accountId]);
   const items = library?.account === accountId ? library?.items : undefined;
   const collections = useOptionalQuery<ServerCollection[]>(client, fns.collections, isAuthenticated);

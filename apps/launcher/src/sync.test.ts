@@ -327,18 +327,24 @@ test("follows the whole library once, then only what changed since the newest it
   // The site sends the last items again (within its minute): nothing new to follow.
   answer([row("b", 300)]);
   expect(open().map((w) => w.args)).toEqual([{ since: 300 }]);
+  // A change hands on the whole library, so React folding two calls into one loses nothing.
   answer([row("b", 300), row("a", 400)]);
-  expect(got.at(-1)).toEqual([row("b", 300), row("a", 400)]);
+  expect(got.at(-1)).toEqual([row("a", 400), row("b", 300)]);
   expect(open().map((w) => w.args)).toEqual([{ since: 400 }]);
+  answer([row("c", 450)]);
+  expect(got.at(-1)).toEqual([row("a", 400), row("b", 300), row("c", 450)]);
 
   stop();
   expect(open()).toEqual([]);
 });
 
-test("follows the whole library on a site without changes", () => {
+test("follows the whole library on a site without changes, and only there", () => {
   const { client, open, answer } = fakeClient();
   const got: ServerItem[][] = [];
   followLibrary(client, { changes: "changes", list: "list" }, (items) => got.push(items));
+  // Any other failure waits for the next result.
+  answer(new Error("Server Error"));
+  expect(open().map((w) => w.query)).toEqual(["changes"]);
   answer(new Error("Could not find public function for 'library:changes'"));
   expect(open().map((w) => [w.query, w.args])).toEqual([["list", {}]]);
   answer([row("a", 100)]);
