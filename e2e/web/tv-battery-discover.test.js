@@ -39,6 +39,12 @@ const focusedTile = (s) => s.page.locator(".tv-tile.focused").getAttribute("aria
 const tileNames = (s) => s.page.evaluate(() => [...document.querySelectorAll(".tv-discover .tv-tile")].sort((a, b) => a.dataset.index - b.dataset.index).map((t) => t.getAttribute("aria-label")));
 const picks = async (s) => (await s.page.locator(".tv-filter-summary span").allInnerTexts()).join(", ");
 const hints = (s) => s.page.locator(".tv-hints").innerText();
+/**
+ * The hints follow focus a render behind it, so a read right after a press can still show the last ones: these wait for
+ * them, then fail with what they say.
+ */
+const hintsSay = (s, re) => s.until(async () => re.test(await hints(s))).catch(async () => assert.match(await hints(s), re));
+const hintsLack = (s, re) => s.until(async () => !re.test(await hints(s))).catch(async () => assert.doesNotMatch(await hints(s), re));
 const appsAsked = (s) => s.api.apiRequests().filter((r) => r.startsWith("/api/v1/apps?"));
 const emptyTitle = (s) => s.page.locator(".tv-discover .tv-empty h2").innerText();
 
@@ -94,7 +100,7 @@ test("RT from Home and from All reaches Discover, LT and B go back to the librar
     await toDiscover(s);
     // B: back to the library tab it came from (Home).
     await s.page.locator(".tv-tile.focused").waitFor();
-    assert.match(await hints(s), /Library/);
+    await hintsSay(s, /Library/);
     await press(s, "East");
     await s.until(async () => (await selectedTab(s)) === "Home");
     // From All: RT, then LT back to All.
@@ -336,7 +342,7 @@ test("Filter/Sort: X opens it under its button; every sort in turn asks the cata
     const [drop, button] = await Promise.all([s.page.locator(".tv-dropdown").boundingBox(), s.page.locator(".tv-filter-button").boundingBox()]);
     assert.ok(Math.abs(drop.x - button.x) < 4, `the list starts under the button (${drop.x} vs ${button.x})`);
     assert.ok(drop.y >= button.y + button.height - 2, "and below it");
-    assert.match(await hints(s), /Change/);
+    await hintsSay(s, /Change/);
     const order = [
       ["Recently updated", "sort=updated"],
       ["Top rated", "sort=rating"],
@@ -398,11 +404,11 @@ test("Filter/Sort's library choice: Not installed (library games uninstalled and
     await s.until(async () => JSON.stringify(await sorted()) === JSON.stringify(["Test Port", "Test Remake"]));
     // The one in the library: Install, and says so.
     await tileTo(s, "Test Port");
-    assert.match(await hints(s), /Install/);
+    await hintsSay(s, /Install/);
     assert.match(await s.page.locator(".tv-discover .tv-header").innerText(), /In your library · not installed/);
     await moveTile(s, "DPadRight");
     assert.equal(await focusedTile(s), "Test Remake");
-    assert.match(await hints(s), /Get/);
+    await hintsSay(s, /Get/);
     assert.match(await s.page.locator(".tv-discover .tv-header").innerText(), /Not in your library/);
     await openFilter(s);
     await press(s, "DPadDown");
@@ -441,7 +447,7 @@ test("Filter/Sort's makers and console kinds: ticks, the consoles row narrowed, 
     // Down to Nintendo, A ticks it.
     for (let i = 0; i < 3; i++) await press(s, "DPadDown");
     await s.until(async () => (await focusedRow(s)) === "Nintendo");
-    assert.match(await hints(s), /Pick/);
+    await hintsSay(s, /Pick/);
     const before = appsAsked(s).length;
     await press(s, "South");
     await s.until(async () => (await tick("Nintendo")).trim() === "✓");
@@ -930,7 +936,7 @@ test("Install (A) on a game in the library but not installed: it downloads and d
     const before = await tileNames(s);
     await s.page.locator(".tv-tile.focused").waitFor();
     assert.equal(await focusedTile(s), "Test Port", "the library's own first");
-    assert.match(await hints(s), /Install/);
+    await hintsSay(s, /Install/);
     await press(s, "South");
     await s.until(async () => (await downloading(s)).includes("entry_test-port"));
     await new Promise((r) => setTimeout(r, 300));
@@ -974,7 +980,7 @@ test("Y on a Discover game opens its Details; B closes them back to Discover wit
   try {
     await toDiscover(s);
     await tileTo(s, "Test Remake");
-    assert.match(await hints(s), /Details/);
+    await hintsSay(s, /Details/);
     await press(s, "North");
     const details = s.page.locator(".tv-details");
     await details.waitFor();
@@ -1143,8 +1149,7 @@ test("a console with no games: Nothing to find here; with no catalog games at al
     await s.until(async () => (await emptyTitle(s).catch(() => "")) === "Nothing to find here");
     assert.equal(await s.page.locator(".tv-discover .tv-header-title").count(), 0, "no game in the header");
     // Its hints: no Get or Details with nothing focused, B still goes back.
-    const h = await hints(s);
-    assert.doesNotMatch(h, /Get|Details/);
+    await hintsLack(s, /Get|Details/);
     await press(s, "DPadUp");
     await s.page.locator(".tv-chip-row.consoles.active").waitFor();
     await press(s, "DPadDown");
@@ -1175,7 +1180,7 @@ test("X in the consoles row opens Filter/Sort and closing it goes back to the ro
     await press(s, "South");
     await s.until(async () => (await downloading(s)).includes("entry_tampered-port"));
     await s.until(async () => /Cancel/.test(await hints(s)));
-    assert.doesNotMatch(await hints(s), /Filter\/Sort/);
+    await hintsLack(s, /Filter\/Sort/);
     await press(s, "West");
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(await s.page.locator(".tv-dropdown").count(), 0, "a short X on a downloading game doesn't open Filter");

@@ -17,6 +17,12 @@ const HOUR = 3600_000;
 const press = (s, key) => s.tap(key);
 const selectedTab = (s) => s.page.locator(".tv-tab.selected").innerText();
 const hints = (s) => s.page.locator(".tv-hints-right").innerText();
+/**
+ * The hints follow focus a render behind it, so a read right after a press can still show the last ones: these wait for
+ * them, then fail with what they say.
+ */
+const hintsSay = (s, re) => s.until(async () => re.test(await hints(s))).catch(async () => assert.match(await hints(s), re));
+const hintsLack = (s, re) => s.until(async () => !re.test(await hints(s))).catch(async () => assert.doesNotMatch(await hints(s), re));
 const focusedTile = (s) => s.page.locator(".tv-tile.focused").getAttribute("aria-label");
 const calls = (s, cmd) => s.app.execute((cmd) => window.__calls.filter((c) => c.cmd === cmd).map((c) => c.args), cmd);
 const requests = (s) => s.app.execute(() => (window.__installRequests ?? []).map((r) => r.id));
@@ -145,11 +151,11 @@ test("Details of a game not in the library: Get and Options; Get adds it and dow
   try {
     await toPage(s, "Discover");
     await toTile(s, "Tampered Port");
-    assert.match(await hints(s), /Get/);
+    await hintsSay(s, /Get/);
     await details(s);
     assert.deepEqual(await buttons(s), ["Get", "Options"]);
     assert.equal(await focusedButton(s), "Get");
-    assert.match(await hints(s), /Get/);
+    await hintsSay(s, /Get/);
     await press(s, "South");
     await s.until(async () => (await underWay(s)).includes(TAMPERED));
     // Downloading: Get disappears while downloading, leaving Options and the progress indicator.
@@ -175,12 +181,12 @@ test("Details of a game in the library, not installed: Install and Options → R
   try {
     await toPage(s, "Discover");
     await toTile(s, "Test Port");
-    assert.match(await hints(s), /Install/);
+    await hintsSay(s, /Install/);
     await details(s);
     await s.until(async () => (await buttons(s)).includes("Install") && (await buttons(s)).includes("Options"));
     await openOptions(s);
     await toDrawerRow(s, "remove");
-    assert.match(await hints(s), /Remove from library\s*hold/i);
+    await hintsSay(s, /Remove from library\s*hold/i);
     // A tap does nothing.
     await press(s, "South");
     await pause(1800);
@@ -208,7 +214,7 @@ test("Details of an installed game: Options → Uninstall (held) keeps it in the
     await s.until(async () => (await buttons(s)).includes("Play") && (await buttons(s)).includes("Options"));
     await openOptions(s);
     await toDrawerRow(s, "uninstall");
-    assert.match(await hints(s), /Uninstall\s*hold/i);
+    await hintsSay(s, /Uninstall\s*hold/i);
     await press(s, "South");
     await pause(1800);
     assert.equal((await calls(s, "uninstall")).length, 0, "a tap doesn't uninstall");
@@ -281,7 +287,7 @@ test("Details of a game with an update: Update to the newest, which installs it"
   try {
     await toTab(s, "All");
     await toTile(s, "Test Port");
-    assert.match(await hints(s), /Play[\s\S]*Update/);
+    await hintsSay(s, /Play[\s\S]*Update/);
     await details(s);
     await s.until(async () => (await buttons(s)).includes("Update to v1.0.0"));
     await toButton(s, "Update to v1.0.0");
@@ -318,7 +324,7 @@ test("a failed download: Details says why and offers Install again; Downloads li
     const row = s.page.locator(".tv-dl-row.failed");
     await row.waitFor();
     assert.match(await row.innerText(), /Tampered Port[\s\S]*The server said no\./);
-    assert.match(await hints(s), /Retry/);
+    await hintsSay(s, /Retry/);
     // A retries.
     const before = (await requests(s)).length;
     await press(s, "South");
@@ -346,7 +352,7 @@ test("several Gets in a row install one at a time, in order; the ones waiting sa
     await s.until(async () => (await requests(s)).length === 1);
     assert.deepEqual(await requests(s), [PORT]);
     // The tiles waiting: Cancel (hold) offered on them too.
-    assert.match(await hints(s), /Downloads[\s\S]*Cancel\s*hold/i);
+    await hintsSay(s, /Downloads[\s\S]*Cancel\s*hold/i);
     await details(s);
     await s.page.locator(".tv-details-busy", { hasText: "Waiting to download…" }).waitFor();
     await press(s, "East");
@@ -411,7 +417,7 @@ test("held X takes a waiting game out of the queue, and stops one downloading, w
     await s.until(async () => (await requests(s)).length === 1);
     // Test Remake, waiting: a tap of X does nothing to it.
     await toTile(s, "Test Remake");
-    assert.match(await hints(s), /Cancel\s*hold/i);
+    await hintsSay(s, /Cancel\s*hold/i);
     await press(s, "West");
     await pause(1500);
     await toPage(s, "Downloads");
@@ -419,12 +425,12 @@ test("held X takes a waiting game out of the queue, and stops one downloading, w
     // Held on its row in Downloads: out of the queue.
     const row = (title) => s.page.locator(".tv-dl-row", { hasText: title });
     await toRow(s, "Test Remake");
-    assert.match(await hints(s), /Cancel\s*hold/i);
+    await hintsSay(s, /Cancel\s*hold/i);
     const took = await hold(s, "West", async () => (await row("Test Remake").count()) === 0);
     assert.ok(took >= 800, `held ${took} ms`);
     // Test Port, downloading: held X on its row stops it, and Tampered Port starts.
     await toRow(s, "Test Port");
-    assert.match(await hints(s), /Cancel\s*hold/i);
+    await hintsSay(s, /Cancel\s*hold/i);
     await hold(s, "West", async () => (await calls(s, "cancel_install")).length === 1);
     await s.until(async () => (await requests(s)).length === 2);
     assert.deepEqual(await requests(s), [PORT, TAMPERED]);
@@ -464,7 +470,7 @@ test("held X on a downloading tile stops it; Cancel isn't offered once it's inst
     // Its Downloads row: Installing…, and no Cancel either.
     await toPage(s, "Downloads");
     await s.page.locator(".tv-dl-row.active", { hasText: "Installing…" }).waitFor();
-    assert.doesNotMatch(await hints(s), /Cancel/);
+    await hintsLack(s, /Cancel/);
     await s.pad("West", true);
     await pause(1500);
     await s.pad("West", false);
@@ -478,7 +484,7 @@ test("held X on a downloading tile stops it; Cancel isn't offered once it's inst
     await s.until(async () => !(await selectedTab(s)).startsWith("Downloads"));
     await toTab(s, "All");
     await toTile(s, "Test Port");
-    assert.match(await hints(s), /Downloads[\s\S]*Cancel\s*hold/i);
+    await hintsSay(s, /Downloads[\s\S]*Cancel\s*hold/i);
     await hold(s, "West", async () => (await calls(s, "cancel_install")).length === 1);
     // Stopped, not installed: out of All again.
     await s.page.locator(".tv-empty").waitFor();
@@ -494,14 +500,14 @@ test("Cancel isn't offered on an installed or not-installed game, and X there op
   try {
     await toTab(s, "All");
     await toTile(s, "Test Port");
-    assert.doesNotMatch(await hints(s), /Cancel/);
+    await hintsLack(s, /Cancel/);
     await press(s, "West");
     await s.page.locator(".tv-sort-list").waitFor();
     await press(s, "East");
     await s.page.locator(".tv-sort-list").waitFor({ state: "detached" });
     await toPage(s, "Discover");
     await toTile(s, "Tampered Port");
-    assert.doesNotMatch(await hints(s), /Cancel/);
+    await hintsLack(s, /Cancel/);
     await press(s, "West");
     await s.page.locator(".tv-dropdown").waitFor();
     assert.deepEqual(s.errors, []);
@@ -521,7 +527,7 @@ test("Downloads: Update all (X) updates every game, one at a time; focus stays o
     await updateAll.waitFor();
     assert.match(await updateAll.innerText(), /Update all[\s\S]*2 games have updates/);
     assert.match(await updateAll.getAttribute("class"), /focused/);
-    assert.match(await hints(s), /Update all/);
+    await hintsSay(s, /Update all/);
     await press(s, "West");
     await s.until(async () => (await requests(s)).length === 1);
     await s.until(async () => (await updateAll.count()) === 0);
@@ -557,10 +563,10 @@ test("Downloads: A plays a finished game, Y opens its Details, B goes back to th
     await toPage(s, "Downloads");
     // Downloading: A does nothing, Y is Details.
     await s.page.locator(".tv-dl-row.active.focused", { hasText: "Tampered Port" }).waitFor();
-    assert.doesNotMatch(await hints(s), /Play/);
+    await hintsLack(s, /Play/);
     await finish(s, TAMPERED);
     await s.page.locator(".tv-dl-row.done.focused", { hasText: "Installed v1.0.0" }).waitFor();
-    assert.match(await hints(s), /Play[\s\S]*Details[\s\S]*Library/);
+    await hintsSay(s, /Play[\s\S]*Details[\s\S]*Library/);
     await press(s, "South");
     await s.until(async () => (await calls(s, "launch")).length === 1);
     assert.equal((await calls(s, "launch"))[0].id, TAMPERED);
@@ -701,7 +707,7 @@ test("a release with several files for this computer: TV mode's own Which downlo
     await picker.waitFor();
     assert.equal(await reachable(picker), true);
     assert.deepEqual(await picker.locator(".tv-asset-list li span").allInnerTexts(), ["Port-linux-a.zip", "Port-linux-b.zip"]);
-    assert.match(await hints(s), /Download this[\s\S]*Cancel/);
+    await hintsSay(s, /Download this[\s\S]*Cancel/);
     assert.match(await picker.locator("li.focused").innerText(), /Port-linux-a\.zip/);
     // B: no download, and nothing stuck.
     await press(s, "East");
@@ -821,7 +827,7 @@ test("Play with an update: the question says from what to what; Play without upd
     await prompt(s).waitFor();
     assert.match(await prompt(s).locator(".tv-dialog-delta").innerText(), /v0\.7\.0\s*→\s*v1\.0\.0/);
     assert.deepEqual(await prompt(s).locator(".tv-dialog-buttons button").allInnerTexts(), ["Update & play", "Update", "Play without updating", "Skip this version", "Cancel"]);
-    assert.match(await hints(s), /Update & play[\s\S]*Update[\s\S]*Play without updating[\s\S]*Skip this version[\s\S]*Cancel/);
+    await hintsSay(s, /Update & play[\s\S]*Update[\s\S]*Play without updating[\s\S]*Skip this version[\s\S]*Cancel/);
     await press(s, "North");
     await prompt(s).waitFor({ state: "detached" });
     await s.until(async () => (await calls(s, "launch")).length === 1);
@@ -843,7 +849,7 @@ test("Play with an update: Skip this version plays, and the update isn't offered
     await s.until(async () => (await calls(s, "launch")).length === 1);
     assert.equal(await s.app.execute(() => window.__files.installs["entry_test-port"].declined), "1.0.0");
     await s.page.locator(".tv-shelf h3", { hasText: "Updates available" }).waitFor({ state: "detached" });
-    assert.doesNotMatch(await hints(s), /Update/);
+    await hintsLack(s, /Update/);
     // The next Play doesn't ask.
     await press(s, "South");
     await s.until(async () => (await calls(s, "launch")).length === 2);
@@ -887,7 +893,7 @@ test("Play with an update: Update & play updates, then starts it; B meanwhile le
     await press(s, "South");
     const updating = s.page.locator(".tv-dialog-backdrop", { hasText: "Updating to v1.0.0…" });
     await updating.waitFor();
-    assert.match(await hints(s), /Don't start it/);
+    await hintsSay(s, /Don't start it/);
     await s.until(async () => (await underWay(s)).includes(PORT));
     assert.equal((await calls(s, "launch")).length, 0);
     await finish(s, PORT);
@@ -930,7 +936,7 @@ test("Play with an update: Update & play when the update fails offers to play th
     const failed = s.page.locator(".tv-dialog-backdrop", { hasText: "Update failed" });
     await failed.waitFor();
     assert.match(await failed.innerText(), /The server said no\./);
-    assert.match(await hints(s), /Play v0\.7\.0[\s\S]*Back/);
+    await hintsSay(s, /Play v0\.7\.0[\s\S]*Back/);
     await press(s, "South");
     await failed.waitFor({ state: "detached" });
     await s.until(async () => (await calls(s, "launch")).length === 1);
@@ -974,7 +980,7 @@ test("a game with several programs picked asks which starts it: d-pad, A starts 
     await dialog.waitFor();
     assert.equal(await reachable(dialog), true);
     assert.deepEqual(await dialog.locator("li span").allInnerTexts(), ["bin/game.sh", "bin/editor.sh"]);
-    assert.match(await hints(s), /Start this[\s\S]*Cancel/);
+    await hintsSay(s, /Start this[\s\S]*Cancel/);
     await press(s, "East");
     await dialog.waitFor({ state: "detached" });
     await pause(300);
@@ -1064,7 +1070,7 @@ test("a game that crashes right after starting is said in TV mode, and A plays i
     assert.equal((await buttons(s))[0], "Play");
     await press(s, "East");
     await s.page.locator(".tv-details").waitFor({ state: "detached" });
-    assert.match(await hints(s), /Play/);
+    await hintsSay(s, /Play/);
     await press(s, "South");
     await s.until(async () => (await calls(s, "launch")).length === 2);
     assert.deepEqual(s.errors, []);
@@ -1091,7 +1097,7 @@ test("a game that closes for want of its ROM: TV mode's dialog, Close, Open fold
     await dialog.waitFor();
     assert.equal(await reachable(dialog), true);
     assert.match(await dialog.innerText(), /baserom\.us\.z64[\s\S]*roms folder/);
-    assert.match(await hints(s), /Choose the file…[\s\S]*Open folder[\s\S]*Close/);
+    await hintsSay(s, /Choose the file…[\s\S]*Open folder[\s\S]*Close/);
     // No notice besides the dialog.
     assert.equal(await s.page.locator(".tv-notice").count(), 0);
     await press(s, "West");
@@ -1121,8 +1127,8 @@ test("X on a game with an update updates it, from All", async () => {
   try {
     await toTab(s, "All");
     await toTile(s, "Test Port");
-    assert.match(await hints(s), /Play[\s\S]*Update/);
-    assert.doesNotMatch(await hints(s), /Sort/);
+    await hintsSay(s, /Play[\s\S]*Update/);
+    await hintsLack(s, /Sort/);
     await press(s, "West");
     await s.until(async () => (await underWay(s)).includes(PORT));
     await s.page.locator(".tv-tile.focused .tv-badge.busy").waitFor();
@@ -1299,7 +1305,7 @@ test("Details' Options → Change version lists the releases; A installs the one
     const rows = await picker.locator(".tv-version-list li").allInnerTexts();
     assert.equal(rows.length, 2);
     assert.match(rows[0], /v1\.0\.0[\s\S]*Installed/);
-    assert.match(await hints(s), /Install this version[\s\S]*Back/);
+    await hintsSay(s, /Install this version[\s\S]*Back/);
     await press(s, "East");
     await picker.waitFor({ state: "detached" });
     assert.equal(await s.page.locator(".tv-details").count(), 1, "B closes only the list");
