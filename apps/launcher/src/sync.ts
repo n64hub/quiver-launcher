@@ -147,12 +147,13 @@ export const syncableCustom = (custom: Pick<CustomApp, "provider" | "host">) =>
 /**
  * What still has to reach the account. A custom app added again without its repository (one whose removal had
  * synced, so it had left the library) is the app its key names: the account takes a catalog id or a repository,
- * and a key sent as a catalog id has it refuse the whole save.
+ * and a key sent as a catalog id has it refuse the whole save. The account's copy brings its repository back.
+ * A removal goes either way: the account drops it if it has no such app, and it leaves here once sent.
  */
 export function changesFrom(local: LibraryItem[], account: string): Change[] {
   return local
     .map((i) => (i.custom || !isCustom(i.id) ? i : { ...i, custom: fromKey(i.id) }))
-    .filter((i) => i.pending && i.account === account && !i.local && (!i.custom || syncableCustom(i.custom)))
+    .filter((i) => i.pending && i.account === account && !i.local && (i.removed || !i.custom || syncableCustom(i.custom)))
     .map(({ id, pending = {}, overrides = {}, removed, custom }): Change => {
       if (removed) return { key: id, removed: true };
       const added = custom ? { add: true as const, custom } : { add: true as const, entryId: id };

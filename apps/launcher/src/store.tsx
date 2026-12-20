@@ -3493,9 +3493,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     }
   }
 
-  function add(entry: Entry, given: Pick<LibraryItem, "custom" | "local" | "art"> = {}) {
-    // A custom app added again from its page (its removal synced, so it left the library) keeps its repository.
-    const own = given.custom || given.local || !isCustom(entry.id) ? given : { ...given, custom: { ...fromKey(entry.id), name: entry.projectName, assetFilter: entry.launcher.releaseAssetFilter } };
+  function add(entry: Entry, own: Pick<LibraryItem, "custom" | "local" | "art"> = {}) {
     setLibrary((l) => {
       const mine = l.find((i) => i.id === entry.id);
       // The account knows GitHub and GitLab: an app from another host stays on this computer.
