@@ -93,7 +93,7 @@ const change = (now, before) => (before ? `${now >= before ? "+" : ""}${Math.rou
 
 export function report(date, { top, rose, reads }) {
   const lines = [
-    `Convex usage on ${date} (UTC), prod: ${gb(reads)} GB read, about $${(reads / 1e9 * READ_PRICE_PER_GB).toFixed(2)} at $0.20/GB.`,
+    `Convex usage on ${date} (UTC), prod: ${gb(reads)} GB of database reads, which costs $${(reads / 1e9 * READ_PRICE_PER_GB).toFixed(2)} at $0.20/GB once the plan's 50 GB a month are used up.`,
     "",
     "| Function | Calls | Read GB | vs 7d |",
     "|---|--:|--:|--:|",

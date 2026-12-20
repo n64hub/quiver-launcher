@@ -38,7 +38,7 @@ test("the median ignores one heavy day in the week", () => {
 
 test("report prints the table, the cost and what rose", () => {
   const text = report("2026-12-19", compare(totals([row("a.js:f", 1234, 5e9)]), week([row("a.js:f", 1234, 2e9)])));
-  assert.match(text, /5\.00 GB read, about \$1\.00/);
+  assert.match(text, /5\.00 GB of database reads, which costs \$1\.00 at/);
   assert.match(text, /\| ⚠️ a\.js:f \| 1,234 \| 5\.00 \| \+150% \|/);
   assert.match(text, /- a\.js:f: reads 2\.00 → 5\.00 GB/);
 });
