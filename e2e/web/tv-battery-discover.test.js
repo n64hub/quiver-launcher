@@ -1042,9 +1042,12 @@ test("Search (Select) on Discover asks the catalog, shows what was searched in t
     const text = await s.page.locator(".tv-discover .tv-empty p").innerText();
     const bHint = (await hints(s)).split("\n").filter(Boolean);
     await press(s, "East");
-    await new Promise((r) => setTimeout(r, 400));
+    // Till B has done something: off Discover, or its search gone. A fixed 400 ms was too short on a busy runner, which
+    // then read the search as still there.
+    const searchedNow = () => s.page.locator(".tv-filter-summary .searched").count().catch(() => 0);
+    await s.until(async () => (await selectedTab(s)) !== "Discover" || !(await searchedNow())).catch(() => {});
     const tab = await selectedTab(s);
-    const stillSearched = await s.page.locator(".tv-filter-summary .searched").count().catch(() => 0);
+    const stillSearched = await searchedNow();
     // Where the search went: on to All, is the library searched for it?
     let carried = "n/a";
     if (tab !== "Discover") {

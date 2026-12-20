@@ -30,14 +30,27 @@ const searches = () =>
 test("typing a word asks for one search, 24 apps a page, and Show more each next page once", async () => {
   await page.getByRole("button", { name: "Discover" }).first().click();
   const before = searches().length;
-  // A key every 40 ms, as quick typing goes: the search waits till the typing stops.
-  await page.getByRole("textbox", { name: "Search the catalog" }).pressSequentially("app", { delay: 40 });
-  await s.until(() => searches().length > before);
+  // A key every 40 ms, as quick typing goes: the search waits till the typing stops. Typed in the page, on its own
+  // timers: sent a key at a time from here, a busy runner left more than the search's wait between two of them, and
+  // the app rightly searched for "a" first.
+  await page.getByRole("textbox", { name: "Search the catalog" }).evaluate(async (box, text) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    box.focus();
+    for (const key of text) {
+      set.call(box, box.value + key);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 40));
+    }
+  }, "app");
   const cards = page.locator("article[data-slug]");
-  // The second page comes by itself, as Show more is near the screen under the first.
-  await s.until(async () => (await cards.count()) === 48);
   const more = page.getByRole("button", { name: "Show more" });
-  await more.click();
+  // The second page comes by itself, as Show more is near the screen under the first. Counted once it is asked for:
+  // till the search answers, the grid shows the whole catalog's first two pages, 48 cards too.
+  await s.until(() => searches().length >= before + 2);
+  await s.until(async () => (await cards.count()) === 48 && !(await page.locator(".more .spinner").count()));
+  // Pressed where it is: a click scrolls it into view first, which brings it near the screen, so it pressed itself and
+  // was gone (its page asked for) before the click came.
+  await more.dispatchEvent("click");
   await s.until(async () => (await cards.count()) >= 60 && !(await more.count()) && !(await page.locator(".more .spinner").count()));
   const asked = searches().slice(before);
   assert.ok(asked.every((p) => p.get("search") === "app" && p.get("limit") === "24"), "24 apps a page, for the whole word");

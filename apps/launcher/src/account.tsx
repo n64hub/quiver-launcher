@@ -530,7 +530,11 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
   // The saved session's account has been asked for once.
   const [polled, setPolled] = useState(false);
   // A poll that started before a write, or while it went, may answer with what the write replaced: it's dropped.
+  // One that started and answered while a write was still going may be from before it too: the write marks its changes
+  // saved as it ends, so the store would then take the older answer over them. The site's account can't answer so
+  // (Convex's mutation resolves only once its queries show the write), so neither does this.
   const changes = useRef(0);
+  const writing = useRef(0);
   const call = (path: string, body?: unknown) =>
     fetch(base + path, {
       method: body ? "POST" : "GET",
@@ -538,7 +542,7 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
       body: body ? JSON.stringify(body) : undefined,
     }).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => null))?.error ?? String(r.status)))));
   /** A change to what the poll reads (the library, playlists and their sharing, usage data setting, correction notices), on its way. */
-  const write = <T,>(sent: Promise<T>) => (changes.current++, sent.finally(() => changes.current++));
+  const write = <T,>(sent: Promise<T>) => (changes.current++, writing.current++, sent.finally(() => (changes.current++, writing.current--)));
   const adopt = async (token: string) => {
     await native.secretSet("testToken", token);
     setToken(token);
@@ -550,7 +554,7 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
     const poll = () => {
       const at = changes.current;
       return call("/library")
-        .then((r) => live && at === changes.current && (setUser(r.user), setItems(r.items), setCollections(r.collections), setCorrectionNotices(r.correctionNotices)))
+        .then((r) => live && at === changes.current && !writing.current && (setUser(r.user), setItems(r.items), setCollections(r.collections), setCorrectionNotices(r.correctionNotices)))
         .catch(() => {})
         .finally(() => live && (setPolled(true), setTimeout(poll, 400)));
     };
