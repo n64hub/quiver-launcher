@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, createClient, DEFAULT_API, DEFAULT_CDN, FALLBACK_API } from "./index";
+import { ApiError, createClient, DEFAULT_API, DEFAULT_CDN, FALLBACK_API, ratingVerdict } from "./index";
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -302,5 +302,32 @@ describe("@quiverlauncher/api client", () => {
     vi.advanceTimersByTime(30_000);
     expect((await client.facets()).total).toBe(10);
     expect(calls).toEqual([`${DEFAULT_API}/facets`]);
+  });
+});
+
+describe("ratingVerdict", () => {
+  const v = (runs: number, minor: number, major: number, broken: number) =>
+    ratingVerdict({ recommended: runs, reportMinor: minor, reportIssues: minor + major, reportBroken: broken });
+
+  it("is what most reports said", () => {
+    expect(v(0, 0, 0, 0)).toBe("unrated");
+    expect(v(3, 1, 1, 1)).toBe("runs");
+    expect(v(1, 3, 1, 1)).toBe("minor");
+    expect(v(1, 1, 3, 1)).toBe("major");
+    expect(v(1, 1, 1, 3)).toBe("broken");
+  });
+
+  it("gives a tie to the more careful verdict, as the site's and Score's do: broken > major > minor > runs", () => {
+    expect(v(2, 0, 0, 2)).toBe("broken");
+    expect(v(0, 2, 0, 2)).toBe("broken");
+    expect(v(0, 0, 2, 2)).toBe("broken");
+    expect(v(2, 2, 2, 2)).toBe("broken");
+    expect(v(2, 0, 2, 0)).toBe("major");
+    expect(v(0, 2, 2, 0)).toBe("major");
+    expect(v(2, 2, 0, 0)).toBe("minor");
+  });
+
+  it("reads all issues as major from a site that doesn't count minor ones", () => {
+    expect(ratingVerdict({ recommended: 2, reportIssues: 2, reportBroken: 0 })).toBe("major");
   });
 });

@@ -23,19 +23,21 @@ export type Verdict = (typeof VERDICTS)[number];
 export const RELEASE_FORMATS = ["archive", "exe", "msi", "appimage", "flatpak", "dmg", "apk"] as const;
 export type ReleaseFormat = (typeof RELEASE_FORMATS)[number];
 
-/** Majority 4-tier player-report verdict for an app, matching quiverlauncher.com's `ratingVerdict`. */
+/**
+ * The single verdict on an app's card (`Score`), as quiverlauncher.com's `ratingVerdict` (convex/verdicts.ts) has it:
+ * what most reports said, and on a tie the more careful tier wins (`broken` > `major` > `minor` > `runs`).
+ */
 export function ratingVerdict(e: { recommended: number; reportIssues: number; reportMinor?: number; reportBroken: number }): Verdict {
   const runs = e.recommended;
   const minor = e.reportMinor ?? 0;
   const major = Math.max(0, e.reportIssues - minor);
   const broken = e.reportBroken;
-  const total = runs + minor + major + broken;
-  if (total === 0) return "unrated";
-  const top = Math.max(runs, minor, major, broken);
-  if (runs === top && runs > minor && runs > major && runs > broken) return "runs";
-  if (broken === top && broken > runs && broken > minor && broken > major) return "broken";
-  if (minor >= major && (minor === top || runs === top)) return "minor";
-  return "major";
+  if (runs + e.reportIssues + broken === 0) return "unrated";
+  const max = Math.max(runs, minor, major, broken);
+  if (broken === max) return "broken";
+  if (major === max) return "major";
+  if (minor === max) return "minor";
+  return "runs";
 }
 
 /** How an app is installed: from the catalog entry, or a release's override. */
