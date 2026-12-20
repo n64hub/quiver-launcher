@@ -234,6 +234,25 @@ describe("@quiverlauncher/api client", () => {
     expect(calls.at(-1)).toMatch(/^https:\/\/api\.quiverlauncher\.com\/api\/v1\/apps\?/);
   });
 
+  it("takes a shelf file only for the sort it was made with: no sort is the site's name order", async () => {
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      return String(input).startsWith(DEFAULT_CDN) ? jsonResponse({ items: [{ id: "cdn" }], nextCursor: null, isDone: true }) : jsonResponse({ items: [{ id: "site" }], nextCursor: null, isDone: true });
+    });
+    const client = createClient(DEFAULT_API, { fetch: fetchMock });
+    const first = async (q: Parameters<typeof client.apps>[0]) => (await client.apps(q)).items[0]!.id;
+
+    // The maker shelves are published with no sort, so a newest-first maker list is the site's.
+    expect(await first({ consoles: ["maker:Nintendo"], limit: 20 })).toBe("cdn");
+    expect(calls.at(-1)).toBe(`${DEFAULT_CDN}/v1/shelves/maker-Nintendo-20.json`);
+    expect(await first({ consoles: ["maker:Nintendo"], sort: "added", limit: 20 })).toBe("site");
+    // No 20-a-page file lists the whole catalog by name; the 24 one does.
+    expect(await first({ limit: 20 })).toBe("site");
+    expect(await first({ limit: 24 })).toBe("cdn");
+    expect(calls.at(-1)).toBe(`${DEFAULT_CDN}/v1/shelves/name-24.json`);
+  });
+
   it("cuts short release lists from the CDN file and pages through it before asking the site", async () => {
     const releases = Array.from({ length: 12 }, (_, i) => ({ id: `r${i}` }));
     let cdnUp = true;

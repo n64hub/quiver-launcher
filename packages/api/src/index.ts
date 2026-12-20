@@ -750,7 +750,9 @@ function cdnShelfKey(q: AppQuery): string | null {
     return null;
   const limit = q.limit ?? 48;
   if (limit !== 20 && limit !== 24) return null;
-  const sort = q.sort ?? "added";
+  // No sort is name order, as the site lists it: a file must only answer the query it was made from, or its
+  // nextCursor is another query's.
+  const sort = q.sort ?? "name";
   const oses = q.platforms ?? (q.os ? [q.os] : []);
   const types = q.projectTypes ?? (q.projectType ? [q.projectType] : []);
   const systems = q.consoles ?? (q.console ? [q.console] : []);
@@ -760,7 +762,8 @@ function cdnShelfKey(q: AppQuery): string | null {
 
   if (limit === 20) {
     if (filterCount === 0) return sort === "added" || sort === "updated" || sort === "rating" ? `v1/shelves/${sort}-20.json` : null;
-    if (filterCount === 1 && sort === "added") {
+    // The maker and handheld shelves are published with no sort (name order).
+    if (filterCount === 1 && sort === "name") {
       if (makers.length === 1 && CDN_MAKERS.has(makers[0]!)) return `v1/shelves/maker-${makers[0]!}-20.json`;
       if (consoles.length === CDN_PORTABLE.size && consoles.every((c) => CDN_PORTABLE.has(c))) return "v1/shelves/portable-20.json";
     }
