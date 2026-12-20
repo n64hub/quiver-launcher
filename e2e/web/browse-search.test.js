@@ -69,9 +69,13 @@ test("an app that comes again on the next page, as one moved in the order betwee
     await route.fulfill({ response, json: { ...body, items: [again, ...body.items] } });
   });
   try {
+    const asked = searches().length;
     await page.getByRole("textbox", { name: "Search the catalog" }).fill("app");
     const cards = page.locator("article[data-slug]");
-    await page.getByRole("button", { name: "Show more" }).click();
+    // Scrolled once the search's first page is in, for its second (a click on Show more scrolls it to the screen too,
+    // which asks for the page first, and the button is gone by the time it's clicked).
+    await s.until(async () => searches().length > asked && (await cards.count()) === 24 && (await page.locator(".more button").count()));
+    await page.evaluate(() => document.querySelector(".shell > main").scrollBy(0, 40));
     await s.until(() => again);
     await s.until(async () => (await cards.count()) > 24);
     await page.waitForTimeout(300);
