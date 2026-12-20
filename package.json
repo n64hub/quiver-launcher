@@ -10,7 +10,7 @@
     "lint": "eslint . --quiet",
     "check:deadcode": "knip --include files,dependencies,unlisted,unresolved",
     "i18n:check": "pnpm --filter @quiverlauncher/i18n check",
-    "test": "pnpm -r test",
+    "test": "pnpm -r test && node --test \"scripts/*.test.mjs\"",
     "cargo:fmt:check": "cargo fmt --manifest-path apps/launcher/src-tauri/Cargo.toml -- --check",
     "cargo:fmt:check:installer": "cargo fmt --manifest-path apps/installer/Cargo.toml -- --check",
     "cargo:clippy": "cargo clippy --manifest-path apps/launcher/src-tauri/Cargo.toml --lib --bins -- -D warnings",
