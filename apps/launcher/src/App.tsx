@@ -1615,8 +1615,8 @@ function BrowsePage({
  * Under a list's first page alone (`untilScrolled`), only once the player
  * scrolls the list down (the keys or a stick going down the cards scroll it
  * too), or presses it: a first page is short enough that Show more was near
- * as soon as it was drawn, and about two in five searches asked the site for
- * a second page nobody looked at.
+ * as soon as it was drawn, so the next page was asked for before anybody
+ * looked at the first.
  */
 function ShowMore({ onMore, untilScrolled }: { onMore: () => void; untilScrolled: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -1639,12 +1639,18 @@ function ShowMore({ onMore, untilScrolled }: { onMore: () => void; untilScrolled
       { root: area, rootMargin: "0px 0px 200% 0px" },
     );
     seen.observe(ref.current!);
-    // Down from where the list was as its first page came, with the list on the screen: the same scroller has a
-    // page over Browse, or the library, while this one is out of the page (it has no boxes then), and the way back
-    // puts back where the list was.
-    const from = area.scrollTop;
+    // Down, from where the list last was, with the list on the screen: the same scroller has a page over Browse, or
+    // the library, while this one is out of the page (it has no boxes then), so where it was is only known again from
+    // the first scroll once it's back (the way back puts back where the list was, or cuts the other's down to it).
+    const shown = () => Boolean(ref.current?.getClientRects().length);
+    let was = shown() ? area.scrollTop : null;
+    // Already scrolled to the end, as a long list's new, shorter first page leaves the player who was far down it:
+    // there's no scrolling down further to wait for.
+    if (was && was + area.clientHeight >= area.scrollHeight - 1) scrolled = true;
     const onScroll = () => {
-      if (area.scrollTop <= from || !ref.current?.getClientRects().length) return;
+      const from = was;
+      was = shown() ? area.scrollTop : null;
+      if (from === null || was === null || was <= from) return;
       scrolled = true;
       area.removeEventListener("scroll", onScroll);
       ask();

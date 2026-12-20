@@ -79,7 +79,14 @@ test("a filter picked while the next page is on its way asks for the new list, n
   await page.getByRole("button", { name: "Discover" }).first().click();
   await page.locator(".more button").waitFor();
   // Scrolled a little, as Show more under a list's first page asks for nothing till the player has.
-  await page.evaluate(() => document.querySelector(".shell > main").scrollBy(0, 40));
+  await page.evaluate(
+    () =>
+      new Promise((scrolled) => {
+        const area = document.querySelector(".shell > main");
+        area.addEventListener("scroll", scrolled, { once: true });
+        area.scrollBy(0, 40);
+      }),
+  );
   await page.locator(".browse-bar .search-filters").click();
   await page.locator(".filter-bar .pill-button", { hasText: "Any system" }).click();
   await page.locator(".pill-menu [role=menuitemcheckbox]", { hasText: "64" }).waitFor();
