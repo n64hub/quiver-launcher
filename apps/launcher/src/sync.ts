@@ -4,7 +4,7 @@
  * and pick out what still has to be saved to it. Installs are kept apart and
  * never touched here.
  */
-import type { Entry } from "@quiverlauncher/api";
+import type { Entry, ReleaseFormat, Verdict } from "@quiverlauncher/api";
 import { forPlatforms, type Platform } from "./platforms";
 import type { CustomApp, LibraryItem } from "./store";
 
@@ -208,6 +208,10 @@ export type Collection = {
   search?: string;
   /** Platforms the app has a release for, any of them. */
   platforms?: Platform[];
+  /** Player-report verdicts, any of them. Kept on this device like `search` and `icon`. */
+  verdicts?: Verdict[];
+  /** Downloadable release asset formats, any of them. Kept on this device like `search` and `icon`. */
+  formats?: ReleaseFormat[];
   /** The app whose icon shows on the playlist's tab, by library key; else its first app's. Kept on this device like `search`. */
   icon?: string;
   /** Apps picked by hand, by library key. */
@@ -242,14 +246,19 @@ export function applyServerCollections(local: Collection[], server: ServerCollec
     }
     // Apps on this computer only never reach the account: they stay on the playlist here.
     const local = (here?.apps ?? []).filter((id) => id.startsWith("local:"));
-    // Nor do its words and icon.
-    const kept = { ...(here?.search ? { search: here.search } : {}), ...(here?.icon ? { icon: here.icon } : {}) };
+    // Nor do its words, icon, verdicts, and formats (kept locally on this device).
+    const kept = {
+      ...(here?.search ? { search: here.search } : {}),
+      ...(here?.icon ? { icon: here.icon } : {}),
+      ...(here?.verdicts?.length ? { verdicts: here.verdicts } : {}),
+      ...(here?.formats?.length ? { formats: here.formats } : {}),
+    };
     mine.set(s.key, { ...s, ...(local.length ? { apps: [...(s.apps ?? []), ...local] } : {}), ...kept, removed: undefined, account });
   }
   return [...mine.values()];
 }
 
-type Filters = Pick<Collection, "tags" | "consoles" | "installed" | "projectTypes" | "ai" | "managed" | "search" | "platforms">;
+type Filters = Pick<Collection, "tags" | "consoles" | "installed" | "projectTypes" | "ai" | "managed" | "search" | "platforms" | "verdicts" | "formats">;
 /** What a playlist or the library filters ask of an app. */
 export type AppFacts = {
   id?: string;
@@ -262,6 +271,10 @@ export type AppFacts = {
   aiLevel?: string;
   /** The platforms it has releases for (its entry's supportedOS). */
   platforms?: Entry["supportedOS"];
+  /** Majority 4-tier player-report verdict for catalog apps. */
+  verdict?: Verdict;
+  /** Downloadable release asset formats for catalog apps (its entry's releaseFormats). */
+  releaseFormats?: ReleaseFormat[];
   /** The app's name and its games'. */
   names?: string[];
 };
@@ -270,7 +283,7 @@ const wordsOf = (search?: string) => (search ?? "").toLowerCase().split(/\s+/).f
 
 /** Whether any filter is set; without one, a playlist is only its picked apps. */
 export const hasFilters = (c: Filters) =>
-  Boolean(c.tags.length || c.consoles.length || c.installed || c.projectTypes?.length || c.ai || c.managed || c.platforms?.length || wordsOf(c.search).length);
+  Boolean(c.tags.length || c.consoles.length || c.installed || c.projectTypes?.length || c.ai || c.managed || c.platforms?.length || c.verdicts?.length || c.formats?.length || wordsOf(c.search).length);
 
 /**
  * Whether an app matches every filter that's set. `makers` gives each console's
@@ -290,6 +303,8 @@ export function matches(c: Filters, app: AppFacts, makers: Record<string, string
     (!c.projectTypes?.length || c.projectTypes.includes(app.projectType ?? "")) &&
     (!c.ai || (c.ai === "no-ai" ? !app.aiLevel || app.aiLevel === "none" : app.aiLevel !== "generated")) &&
     (!c.platforms?.length || forPlatforms({ supportedOS: app.platforms ?? [] }, c.platforms)) &&
+    (!c.verdicts?.length || (app.verdict !== undefined && c.verdicts.includes(app.verdict))) &&
+    (!c.formats?.length || Boolean(app.releaseFormats?.some((f) => c.formats!.includes(f)))) &&
     wordsOf(c.search).every((w) => names.includes(w))
   );
 }

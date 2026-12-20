@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AppWindow, ArrowLeftRight, Blend, CaseSensitive, CircleUser, Download, Droplets, Expand, EyeOff, Gamepad, LayoutGrid, Megaphone, MessagesSquare, Palette, PanelLeft, PanelTop, Plus, RectangleHorizontal, Settings as SettingsIcon, Square, SquareDashed, SunMoon, Trash2, Tv, Volume2 } from "lucide-react";
+import { AppWindow, ArrowLeftRight, Blend, CaseSensitive, CircleUser, Download, Droplets, Expand, EyeOff, Gamepad, LayoutGrid, Megaphone, MessagesSquare, Minimize, MonitorCog, Moon, Palette, PanelLeft, PanelTop, Plus, RectangleHorizontal, Settings as SettingsIcon, Square, SquareDashed, Sun, SunMoon, Trash2, Tv, Volume2, VolumeX } from "lucide-react";
 import { menuArrows } from "./card-menu";
 import { zoom } from "./zoom";
 import { t } from "@lingui/core/macro";
@@ -25,16 +25,22 @@ const MAX_DIVIDERS = 4;
 export type TopBarDivider = `divider:${string}`;
 export type TopBarItem = TopBarButton | TopBarDivider;
 export const isDivider = (item: string): item is TopBarDivider => item.startsWith("divider:");
-/** Tailwind classes for a non-page icon button in `.topbar` (handles compact, phone, named, and transparent bar states). */
+/** Action button text label in `.topbar`: hidden once space tightens to compact level 2 or 3. */
+export const TOPBAR_ACTION_NAME_CLASS = 'topbar-name text-[13px] font-medium whitespace-nowrap [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden';
+
+/** Page button text label in `.topbar` (Downloads, Community, Settings): stays visible through level 2, hides at level 3. */
+export const TOPBAR_PAGE_NAME_CLASS = 'topbar-name text-[13px] font-medium whitespace-nowrap [[data-compact="3"]_&]:hidden';
+
+/** Tailwind classes for a non-page icon button in `.topbar` (handles compact, overflow, phone, named, and transparent bar states). */
 export function topbarIconClass(extra: string, named?: boolean) {
   return named
-    ? `icon named ${extra} inline-flex h-[34px] w-auto items-center gap-[7px] rounded-full border-0 bg-transparent py-0 pr-3 pl-2 text-inherit hover:bg-field hover:text-strong max-[520px]:p-1.5 [[data-compact="2"]_&]:p-2 [[data-compact="3"]_&]:p-1.5 [[data-color="match"]_&]:bg-transparent`
-    : `icon ${extra} grid place-items-center rounded-full border-0 bg-transparent p-2 text-inherit hover:bg-field hover:text-strong max-[520px]:p-1.5 [[data-compact="3"]_&]:p-1.5 [[data-color="match"]_&]:bg-transparent`;
+    ? `icon named ${extra} inline-flex h-9 w-auto flex-none items-center justify-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 py-0 text-text-2 transition-[background-color,color] duration-150 hover:bg-field hover:text-strong max-[520px]:size-8 max-[520px]:p-0 [[data-compact="2"]_&]:size-9 [[data-compact="2"]_&]:p-0 [[data-compact="3"]_&]:size-8 [[data-compact="3"]_&]:p-0 [[data-color="match"]_&]:bg-transparent data-[topbar-overflow]:hidden`
+    : `icon ${extra} grid size-9 flex-none place-items-center rounded-lg border-0 bg-transparent p-0 text-text-2 transition-[background-color,color] duration-150 hover:bg-field hover:text-strong max-[520px]:size-8 [[data-compact="3"]_&]:size-8 [[data-color="match"]_&]:bg-transparent data-[topbar-overflow]:hidden`;
 }
 
 /** Tailwind classes for a page button in `.topbar` (Community, Downloads, Settings). */
 export function topbarPageBtnClass(extra: string, active: boolean, named?: boolean) {
-  return `icon page-button ${extra}${active ? " active" : ""}${named ? " named inline-flex items-center gap-[7px] px-3.5" : " grid place-items-center px-[9px]"} relative h-[38px] w-auto min-w-[38px] rounded-lg border-0 bg-transparent py-0 text-text-3 transition-[background-color,color] duration-180 hover:bg-field hover:text-strong [&.active]:bg-field [&.active]:text-strong [&>svg]:transition-colors [&>svg]:duration-180 [&.active>svg:not(.downloads-ring)]:text-accent after:absolute after:inset-x-2.5 after:bottom-px after:h-0.5 after:scale-x-0 after:rounded after:bg-[color-mix(in_srgb,var(--text-3)_40%,transparent)] after:opacity-0 after:transition-[transform,opacity] after:duration-180 after:content-[''] hover:after:scale-x-100 hover:after:opacity-100 [&.active]:after:scale-x-100 [&.active]:after:bg-accent [&.active]:after:opacity-100 [[data-compact="2"]_&]:px-2 [[data-compact="3"]_&]:min-w-8 [[data-compact="3"]_&]:px-1.5 [[data-color="match"]_&]:bg-transparent [[data-pad-look]_&]:isolate [[data-pad-look]_&]:bg-transparent [[data-pad-look]_&]:transition-none [[data-pad-look]_&]:after:hidden [[data-pad-look]_&>svg]:transition-none [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])]:text-text-3 [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])>svg:not(.downloads-ring)]:text-inherit [[data-pad-look][data-heading]_&]:data-[heading]:text-strong [[data-pad-look][data-heading]_&]:data-[heading]:[&>svg:not(.downloads-ring)]:text-accent in-[.tv-mode]:[&.active]:after:hidden`;
+  return `icon page-button ${extra}${active ? " active" : ""}${named ? " named inline-flex items-center justify-center gap-1.5 px-3" : " grid place-items-center px-2"} relative h-9 w-auto min-w-9 flex-none rounded-lg border-0 bg-transparent py-0 text-text-3 transition-[background-color,color] duration-180 hover:bg-field hover:text-strong [&.active]:bg-field [&.active]:text-strong [&>svg]:transition-colors [&>svg]:duration-180 [&.active>svg:not(.downloads-ring)]:text-accent after:absolute after:inset-x-2 after:bottom-px after:h-0.5 after:scale-x-0 after:rounded after:bg-[color-mix(in_srgb,var(--text-3)_40%,transparent)] after:opacity-0 after:transition-[transform,opacity] after:duration-180 after:content-[''] hover:after:scale-x-100 hover:after:opacity-100 [&.active]:after:scale-x-100 [&.active]:after:bg-accent [&.active]:after:opacity-100 [[data-compact="2"]_&]:px-2.5 [[data-compact="3"]_&]:h-8 [[data-compact="3"]_&]:min-w-8 [[data-compact="3"]_&]:px-0 [[data-color="match"]_&]:bg-transparent [[data-pad-look]_&]:isolate [[data-pad-look]_&]:bg-transparent [[data-pad-look]_&]:transition-none [[data-pad-look]_&]:after:hidden [[data-pad-look]_&>svg]:transition-none [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])]:text-text-3 [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])>svg:not(.downloads-ring)]:text-inherit [[data-pad-look][data-heading]_&]:data-[heading]:text-strong [[data-pad-look][data-heading]_&]:data-[heading]:[&>svg:not(.downloads-ring)]:text-accent in-[.tv-mode]:[&.active]:after:hidden data-[topbar-overflow]:hidden`;
 }
 
 /** The buttons that open a page, as the Library and Discover tabs do. */
@@ -437,7 +443,7 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
       </p>
       <div
         ref={row}
-        className="top-bar-chips flex flex-wrap justify-center gap-2 rounded-xl border border-line bg-[color-mix(in_srgb,var(--strong)_5%,transparent)] p-3 min-[601px]:-mr-3 min-[601px]:flex-nowrap"
+        className="top-bar-chips flex flex-wrap justify-center gap-2 rounded-xl border border-line bg-[color-mix(in_srgb,var(--strong)_5%,transparent)] p-3"
         // One setting for Settings' search: a button's name finds this row, not the whole of Top Bar.
         data-setting=""
         // Held, left and right move the button rather than the focus (spatial.ts).
@@ -649,8 +655,123 @@ export function TopBarMenu({ x, y, active, onAct, onSettings, onClose }: { x: nu
   );
 }
 
+/**
+ * Overflow menu opened by the top bar's More (`···`) button when more buttons are selected than fit cleanly in the
+ * current window width. Lists only the buttons folded out of the bar, in the player's own order, with live state and
+ * waiting counts, plus a quick link to Top bar settings.
+ */
+export function TopBarOverflowMenu({
+  x,
+  y,
+  items,
+  activePage,
+  activeLayout,
+  sidebarFits,
+  themeName,
+  accountName,
+  badges,
+  onAct,
+  onSettings,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  items: readonly string[];
+  activePage?: TopBarButton;
+  activeLayout?: "sidebar" | "grid" | "row";
+  sidebarFits: boolean;
+  themeName: string;
+  accountName?: string;
+  badges?: Partial<Record<TopBarButton, number>>;
+  onAct: (b: TopBarButton) => void;
+  onSettings: () => void;
+  onClose: () => void;
+}) {
+  const { settings, config } = useLauncher();
+  const tv = tvModeOn(settings, config);
+  const full = Boolean(settings.fullscreen);
+  const muted = Boolean(settings.soundMuted);
+  // Expand the combined Layout switch into its individual layout buttons inside the menu.
+  const expanded: TopBarButton[] = [];
+  for (const id of items) {
+    if (id === "layout-tabs") {
+      if (sidebarFits) expanded.push("layout");
+      expanded.push("grid", "row");
+    } else if (TOP_BAR_BUTTONS.includes(id as TopBarButton)) {
+      expanded.push(id as TopBarButton);
+    }
+  }
+  const acts = expanded.filter((b) => !isPageButton(b));
+  const pages = expanded.filter((b) => isPageButton(b));
+  const iconOf = (b: TopBarButton): ReactNode => {
+    if (b === "sound" && muted) return <VolumeX size={16} aria-hidden="true" />;
+    if (b === "fullscreen" && full) return <Minimize size={16} aria-hidden="true" />;
+    if (b === "theme") return settings.theme === "light" ? <Sun size={16} aria-hidden="true" /> : settings.theme === "dark" ? <Moon size={16} aria-hidden="true" /> : <MonitorCog size={16} aria-hidden="true" />;
+    return ICONS[b];
+  };
+  const labelOf = (b: TopBarButton): string => {
+    if (b === "theme") return themeName;
+    if (b === "account") {
+      const name = accountName;
+      return name ? t`Account: ${name}` : t`Sign in`;
+    }
+    return actionLabel(b, tv, full, muted);
+  };
+  const isOn = (b: TopBarButton): boolean =>
+    b === activePage ||
+    (b === "layout" && activeLayout === "sidebar") ||
+    (b === "grid" && activeLayout === "grid") ||
+    (b === "row" && activeLayout === "row") ||
+    (b === "sound" && muted) ||
+    (b === "fullscreen" && full);
+  const row = (pick: (go: () => void) => () => void) => (b: TopBarButton) => {
+    const on = isOn(b);
+    const count = badges?.[b] ?? 0;
+    return (
+      <button
+        key={b}
+        type="button"
+        role="menuitem"
+        data-item
+        data-overflow-action={b}
+        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] whitespace-nowrap focus-visible:bg-field-hover [:root:not([data-navigating])_&]:hover:bg-field-hover [&>svg]:shrink-0 ${
+          on ? "active bg-field text-strong [&>svg]:text-accent" : "[&>svg]:text-text-3"
+        }`}
+        aria-current={b === activePage ? "page" : undefined}
+        onClick={pick(() => onAct(b))}
+      >
+        {iconOf(b)}
+        <span className="min-w-0 flex-1 truncate">{labelOf(b)}</span>
+        {count > 0 && (
+          <span className="ml-2 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-on-accent" aria-hidden="true">
+            {count > 99 ? "99+" : count}
+          </span>
+        )}
+      </button>
+    );
+  };
+  return (
+    <FloatingMenu x={x} y={y} alignRight className="top-bar-menu top-bar-overflow-menu min-w-[220px] animate-[top-bar-menu-in_0.12s_ease-out] rounded-xl border-line-strong bg-panel" label={t({ message: "More top bar buttons", comment: "Accessible label for the overflow menu opened by the top bar's More button" })} onClose={onClose}>
+      {(pick) => (
+        <>
+          {acts.map(row(pick))}
+          {acts.length > 0 && pages.length > 0 && <hr key="pages" role="separator" className="mx-1.5 my-[5px] border-0 border-t border-line" />}
+          {pages.map(row(pick))}
+          {expanded.length > 0 && <hr role="separator" className="mx-1.5 my-[5px] border-0 border-t border-line" />}
+          <button type="button" role="menuitem" data-item className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] whitespace-nowrap focus-visible:bg-field-hover [:root:not([data-navigating])_&]:hover:bg-field-hover [&>svg]:shrink-0 [&>svg]:text-text-3" onClick={pick(onSettings)}>
+            <SettingsIcon size={16} aria-hidden="true" />
+            <span>
+              <Trans comment="Menu item: opens Settings at the Top Bar section">Top bar settings</Trans>
+            </span>
+          </button>
+        </>
+      )}
+    </FloatingMenu>
+  );
+}
+
 /** A small menu at the pointer, kept in the window; Escape, a click away or a scroll closes it. */
-function FloatingMenu({ x, y, className, label: name, onClose, children }: { x: number; y: number; className: string; label: string; onClose: () => void; children: (pick: (go: () => void) => () => void) => ReactNode }) {
+function FloatingMenu({ x, y, alignRight = false, className, label: name, onClose, children }: { x: number; y: number; alignRight?: boolean; className: string; label: string; onClose: () => void; children: (pick: (go: () => void) => () => void) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   // The pointer's on the screen; the menu's place is in the page's pixels (zoom.ts).
   const [at, setAt] = useState({ left: x / zoom(), top: y / zoom() });
@@ -659,9 +780,10 @@ function FloatingMenu({ x, y, className, label: name, onClose, children }: { x: 
     if (!el) return;
     const z = zoom();
     const [w, h] = [window.innerWidth / z, window.innerHeight / z];
-    setAt({ left: Math.max(8, Math.min(x / z, w - el.offsetWidth - 8)), top: Math.max(8, Math.min(y / z, h - el.offsetHeight - 8)) });
+    const desiredLeft = alignRight ? x / z - el.offsetWidth : x / z;
+    setAt({ left: Math.max(8, Math.min(desiredLeft, w - el.offsetWidth - 8)), top: Math.max(8, Math.min(y / z, h - el.offsetHeight - 8)) });
     el.querySelector<HTMLElement>("[data-item]")?.focus({ preventScroll: true });
-  }, [x, y]);
+  }, [x, y, alignRight]);
   useEffect(() => {
     const away = (e: Event) => !box.current?.contains(e.target as Node) && onClose();
     const key = (e: KeyboardEvent) => {

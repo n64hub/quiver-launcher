@@ -73,6 +73,16 @@ test("the library's filters and tab come back as the player left them, when the 
   expect(keptFilters({ installed: "yes", console: "n64", ai: "no-ai" })).toEqual({ installed: "yes", consoles: ["n64"], ai: "no-ai" });
   expect(keptFilters({ projectType: "port" })).toEqual({ projectTypes: ["port"] });
   expect(keptFilters({ consoles: ["n64", "maker:Sony", "n64"], projectTypes: ["port", "tool"] })).toEqual({ consoles: ["n64", "maker:Sony"], projectTypes: ["port", "tool"] });
+  expect(keptFilters({ verdicts: ["minor", "runs", "bogus"], formats: ["flatpak", "appimage", "bad"] })).toEqual({
+    verdicts: ["runs", "minor"],
+    formats: ["appimage", "flatpak"],
+  });
+  expect(
+    keptFilters({
+      verdicts: ["runs", "minor", "major", "broken", "unrated"],
+      formats: ["archive", "exe", "msi", "appimage", "flatpak", "dmg", "apk"],
+    }),
+  ).toEqual({});
   expect(keptFilters({ consoles: [], projectTypes: [""] })).toEqual({});
   expect(keptFilters({ installed: "maybe", ai: "some", tag: "" })).toEqual({});
   expect(keptFilters({ managed: "manual" })).toEqual({ managed: "manual" });

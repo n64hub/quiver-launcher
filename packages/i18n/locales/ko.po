@@ -1543,6 +1543,7 @@ msgid "Account"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Account: {name}"
 msgstr "계정: {name}"
 
@@ -2055,10 +2056,12 @@ msgid "Any AI use"
 msgstr "AI 사용 무관"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Any format"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Any player reports"
 msgstr ""
 
@@ -2091,7 +2094,7 @@ msgid "Anything the next player should know? (optional)"
 msgstr ""
 
 #. Download format filter: Android .apk package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "APK"
 msgstr ""
 
@@ -2152,7 +2155,7 @@ msgid "appearance dark mode light mode colors"
 msgstr "모양 다크 모드 라이트 모드 색상 테마"
 
 #. Download format filter: Linux AppImage package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "AppImage"
 msgstr ""
 
@@ -2292,7 +2295,7 @@ msgid "Apps you install from now on are kept as they install. Check now keeps th
 msgstr "이제부터 설치하는 앱은 설치할 때 보관됩니다. 지금 확인을 누르면 설치된 모든 앱의 현재 버전을 보관합니다."
 
 #. Download format filter: compressed archive files
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Archive (.zip, .7z, .tar)"
 msgstr ""
 
@@ -4516,12 +4519,12 @@ msgid "Divider"
 msgstr ""
 
 #. Download format filter: macOS .dmg disk image
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "DMG"
 msgstr ""
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Doesn't run"
@@ -4588,9 +4591,12 @@ msgid "Download failed"
 msgstr "다운로드 실패"
 
 #. Catalog filter for the file formats an app's releases provide
+#. Catalog filter for the file formats an app's releases provide
+#. Catalog filter for the file formats an app's releases provide
 #. The kind of file a Linux app installs from: an archive, an AppImage or a Flatpak bundle
 #: ../../apps/launcher/src/app-files.tsx
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Download format"
 msgstr "다운로드 형식"
 
@@ -4896,7 +4902,7 @@ msgid "Evidence"
 msgstr "근거"
 
 #. Download format filter: Windows .exe executable or installer
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "EXE"
 msgstr ""
 
@@ -5076,7 +5082,7 @@ msgid "Flat"
 msgstr ""
 
 #. Download format filter: Linux Flatpak bundle
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Flatpak"
 msgstr ""
 
@@ -7402,8 +7408,8 @@ msgstr "정식 버전만"
 #. Answer to “How did it run?”: it runs poorly, with major issues
 #. Verdict filter: most players said it runs poorly, with major issues
 #. Verdict on an app: most players said it runs poorly, with major issues
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Major issues"
@@ -7553,8 +7559,8 @@ msgstr "최소화"
 #. Answer to “How did it run?”: it runs well, with minor issues
 #. Verdict filter: most players said it runs well, with minor issues
 #. Verdict on an app: most players said it runs well, with minor issues
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Minor issues"
@@ -7611,6 +7617,11 @@ msgstr "둘러볼 모드"
 msgid "More"
 msgstr "더 보기"
 
+#. Top bar overflow button shown when more buttons are enabled than fit in the current window width
+#: ../../apps/launcher/src/App.tsx
+msgid "More buttons"
+msgstr ""
+
 #. A shelf at the foot of an app's page: the best rated apps for other games on its console
 #: ../ui/src/discover.tsx
 msgid "More like this"
@@ -7631,6 +7642,11 @@ msgstr ""
 #: ../../apps/launcher/src/tab-scroller.tsx
 msgid "More tabs"
 msgstr "탭 더 보기"
+
+#. Accessible label for the overflow menu opened by the top bar's More button
+#: ../../apps/launcher/src/top-bar-buttons.tsx
+msgid "More top bar buttons"
+msgstr ""
 
 #. Picks a playlist that isn't among the tabs
 #: ../../apps/launcher/src/library.tsx
@@ -7854,7 +7870,7 @@ msgid "Moving…"
 msgstr "옮기는 중…"
 
 #. Download format filter: Windows .msi installer package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "MSI"
 msgstr ""
 
@@ -8561,7 +8577,7 @@ msgstr "아직 플레이 안 함"
 msgid "Not rated"
 msgstr ""
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/index.tsx
 msgid "Not rated yet"
 msgstr "아직 평가 없음"
@@ -9412,7 +9428,10 @@ msgid "Player feedback"
 msgstr "플레이어 피드백"
 
 #. Catalog filter for what players say about an app
+#. Catalog filter for what players say about an app
+#. Catalog filter for what players say about an app
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Player reports"
 msgstr ""
 
@@ -10660,8 +10679,8 @@ msgstr ""
 msgid "Run with"
 msgstr "실행 도구"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Runs great"
@@ -11601,6 +11620,7 @@ msgstr ""
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/setup.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Sign in"
 msgstr "로그인"
 
@@ -13222,6 +13242,7 @@ msgstr ""
 msgid "Top bar menu"
 msgstr ""
 
+#. Menu item: opens Settings at the Top Bar section
 #. Menu item: opens Settings at the Top Bar section
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Top bar settings"

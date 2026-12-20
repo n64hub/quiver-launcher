@@ -1,4 +1,4 @@
-import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { enterLibrary } from "./library-entrance";
 import { PageScrollbar } from "./overlay-scrollbar";
 import { SCROLL_SETTINGS } from "./card-menu";
@@ -10,9 +10,9 @@ import { setOthersPlaying, setUiSounds, sound } from "./ui-sound";
 import { musicForOthers, musicQueue, setMusic } from "./music";
 import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
-import { fullscreenToggles, isDivider, isPageButton, TopBarMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
+import { fullscreenToggles, isDivider, isPageButton, TOPBAR_ACTION_NAME_CLASS, TOPBAR_PAGE_NAME_CLASS, TopBarMenu, TopBarOverflowMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
 import { Gamepad, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
-import { ApiError, RELEASE_FORMATS, VERDICTS, type AppQuery, type Asset, type Entry, type GameMatch, type Os, type Page, type ReleaseFormat, type Verdict } from "@quiverlauncher/api";
+import { ApiError, type AppQuery, type Asset, type Entry, type GameMatch, type Os, type Page } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
@@ -21,7 +21,7 @@ import { Artwork, EasySetupChip, OS_NAMES, ReleaseBadge, SourcedImage, cardSourc
 import { PORTABLE_FILE, availableOn, canAdd, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
-import { Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, withOverrides, type MultiOption } from "./library";
+import { Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, releaseFormatOptions, verdictOptions, withOverrides, type MultiOption } from "./library";
 import { BrowseCardOptions, LOOK_SETTINGS, browseCardSource, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
 import { ChangelogDialog, DeveloperLink, VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleasesTab, Shortcuts, SuggestPlatform, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, portFeatures, scanText, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
@@ -59,7 +59,7 @@ import { ArtFields, artValues, artValuesOk, fromArtValues } from "./custom-art";
 import { AddApp, ChangeGame, LinkToCatalog } from "./own";
 import { ModsButton } from "./mods";
 import { MediaTab } from "./media";
-import { useTopBarFit } from "./top-bar-fit";
+import { useTopBarFit, type TopBarOverflow } from "./top-bar-fit";
 import { ResizeEdges, WindowControls, moveWindow, movesByPage, resizeEdges, useWindowButtons } from "./window-bar";
 import { SettingsPage, useDiscordPresence, useTray } from "./settings-page";
 import { useDownloadCache } from "./cache-fetch";
@@ -133,7 +133,6 @@ const PANEL_INPUT_CLASS = "min-h-[38px] w-full min-w-0 rounded-lg border border-
 const RELEASE_PINNED_LINE_CLASS =
   "release-pinned-line mt-2.5 mb-0 flex flex-wrap items-center gap-1.5 text-[13px] text-text-2 [&_svg]:flex-none [&_svg]:text-accent";
 const EMPTY_CLASS = "empty flex flex-col items-center gap-3 px-5 py-20 text-center text-muted [&_h2]:text-strong";
-const TOPBAR_NAME_CLASS = 'topbar-name text-[13px] font-medium whitespace-nowrap [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden';
 
 export function App() {
   useTelemetrySetup();
@@ -521,13 +520,21 @@ export function App() {
   // Without the system's title bar, the top bar's empty space moves the window.
   const { buttons, maximized } = useWindowButtons();
   const topBar = useRef<HTMLElement>(null);
-  useTopBarFit(topBar);
+  const [topBarOverflow, setTopBarOverflow] = useState<TopBarOverflow>({ ids: [], badges: {}, busy: false });
+  useTopBarFit(topBar, setTopBarOverflow);
+  const [overflowMenu, setOverflowMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeOverflowMenu = useCallback(() => setOverflowMenu(null), []);
+  // Close the overflow menu automatically if widening the window restores all buttons into the bar.
+  useEffect(() => {
+    if (!topBarOverflow.ids.length && overflowMenu) setOverflowMenu(null);
+  }, [topBarOverflow.ids.length, overflowMenu]);
   // Community, Downloads or Settings open: their button is the one lit, not the tab under them as well.
   const pageOpen = top?.kind === "community" || top?.kind === "downloads" || top?.kind === "settings";
   // A right-click on the top bar past its tabs: its buttons' pages and actions, shown or not (top-bar-buttons.tsx).
   const [topBarMenu, setTopBarMenu] = useState<{ x: number; y: number } | null>(null);
   const closeTopBarMenu = useCallback(() => setTopBarMenu(null), []);
-  const signedIn = Boolean(useAccount().user);
+  const accountUser = useAccount().user;
+  const signedIn = Boolean(accountUser);
   // The top bar's Theme button: the system's, then light, then dark, and round again.
   const nextTheme = () => setSettings({ ...settings, theme: settings.theme === undefined ? "light" : settings.theme === "light" ? "dark" : undefined });
   const themeName =
@@ -573,9 +580,9 @@ export function App() {
       {resizeEdges(config.os, buttons, maximized) && <ResizeEdges />}
       <header
         ref={topBar}
-        className={`${buttons === "none" ? "topbar" : "topbar with-window-controls"} relative z-5 flex flex-none items-center gap-7 py-3 pl-3.5 ${
-          buttons === "none" ? "pr-1.5" : "pr-0"
-        } max-[600px]:gap-3.5 max-[600px]:py-2.5 min-[521px]:min-w-max max-[520px]:flex-wrap max-[520px]:gap-x-2.5 max-[520px]:gap-y-2 max-[520px]:pr-2.5 data-[compact=2]:gap-3.5 data-[compact=3]:gap-3.5`}
+        className={`${buttons === "none" ? "topbar" : "topbar with-window-controls"} relative z-5 flex flex-none items-center gap-2 py-2.5 pl-3.5 ${
+          buttons === "none" ? "pr-2.5" : "pr-0"
+        } min-[521px]:min-w-max max-[520px]:flex-wrap max-[520px]:justify-end max-[520px]:gap-x-1 max-[520px]:gap-y-2 max-[520px]:pr-2.5 data-[compact=1]:gap-1 data-[compact=2]:gap-1 data-[compact=3]:gap-0.5`}
         data-color={settings.topBarColor ?? "match"}
         onMouseDown={buttons === "window" ? (e) => moveWindow(e, movesByPage(config.x11, maximized), maximized) : undefined}
         onContextMenu={(e) => {
@@ -590,42 +597,42 @@ export function App() {
         {/* Unless the player hid it, or kept just its icon (Settings → Top Bar's Home button). */}
         {brandHome !== "none" && (
           <button
-            className={`brand${brandIconOnly ? ' icon-only -mr-3.5 [[data-compact="2"]_&]:mr-0 [[data-compact="3"]_&]:mr-0 max-[600px]:mr-0' : ""} flex shrink-0 items-center gap-2.5 p-0 [[data-pad-look]_&]:order-0 [[data-pad-look]_&]:ml-0`}
+            className={`brand${brandIconOnly ? " icon-only" : ""} mr-2 [[data-compact="3"]_&]:mr-2.5 flex shrink-0 items-center gap-2.5 p-0 max-[520px]:mr-auto [[data-pad-look]_&]:order-0 [[data-pad-look]_&]:ml-0`}
             tabIndex={-1}
             aria-label={t`Quiver Launcher: go to your library`}
             onClick={() => switchTab("library")}
           >
-            <img src="/quiver-icon-96.png" alt="" width="40" height="40" className="size-10 max-[760px]:size-[34px]" />
+            <img src="/quiver-icon-96.png" alt="" width="40" height="40" className="size-9 max-[760px]:size-[34px]" />
             <span
               className={
                 brandIconOnly
                   ? "hidden"
-                  : 'flex items-center gap-3.5 text-[28px] font-bold tracking-[-1.3px] max-[760px]:text-[22px] max-[600px]:hidden max-[520px]:flex max-[520px]:text-[22px] max-[380px]:hidden [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden'
+                  : 'flex items-center gap-3 text-[24px] font-bold tracking-[-1px] max-[760px]:text-[20px] max-[600px]:hidden max-[520px]:flex max-[520px]:text-[20px] max-[380px]:hidden [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden'
               }
             >
-              Quiver<span className="brand-label border-l border-line-strong pl-3.5 text-[length:var(--size-11)] font-semibold tracking-[0.06em] text-muted max-[760px]:hidden [[data-compact]_&]:hidden">LAUNCHER</span>
+              Quiver<span className="brand-label border-l border-line-strong pl-3 text-[length:var(--size-11)] font-semibold tracking-[0.06em] text-muted max-[760px]:hidden [[data-compact]_&]:hidden">LAUNCHER</span>
             </span>
           </button>
         )}
         {/* data-tabs: a controller's shoulder buttons go between them (spatial.ts). */}
         <nav
           data-tabs
-          className={`mr-auto flex gap-1 ${brandHome === "full" ? "ml-[clamp(0px,2.5vw,32px)]" : "ml-0"} max-[520px]:order-1 max-[520px]:m-0 max-[520px]:basis-full [[data-compact="2"]_&]:ml-0 [[data-compact="3"]_&]:ml-0 [[data-pad-look]_&]:order-2 [[data-pad-look]_&]:m-0 [[data-pad-look]_&]:translate-x-[var(--pages-shift,0px)]`}
+          className={`mr-auto flex gap-1 pr-2 ${brandHome === "full" ? "ml-[clamp(0px,1.5vw,20px)]" : "ml-0"} max-[520px]:order-1 max-[520px]:m-0 max-[520px]:basis-full max-[520px]:pr-0 [[data-compact="1"]_&]:ml-0 [[data-compact="2"]_&]:ml-0 [[data-compact="3"]_&]:ml-0 [[data-compact="3"]_&]:pr-1 [[data-pad-look]_&]:order-2 [[data-pad-look]_&]:m-0 [[data-pad-look]_&]:pr-0 [[data-pad-look]_&]:translate-x-[var(--pages-shift,0px)]`}
         >
           <button
-            className={`${tab === "library" && !pageOpen && top?.kind !== "game" ? "active " : ""}relative inline-flex items-baseline gap-[7px] rounded-lg px-3.5 py-[7px] font-medium text-text-3 transition-[background-color,color] duration-180 hover:bg-field hover:text-strong [&.active]:bg-field [&.active]:text-strong [&>svg]:self-center [&>svg]:transition-colors [&>svg]:duration-180 [&.active>svg]:text-accent after:absolute after:inset-x-3 after:bottom-px after:h-0.5 after:scale-x-0 after:rounded after:bg-[color-mix(in_srgb,var(--text-3)_40%,transparent)] after:opacity-0 after:transition-[transform,opacity] after:duration-180 after:content-[''] hover:after:scale-x-100 hover:after:opacity-100 [&.active]:after:scale-x-100 [&.active]:after:bg-accent [&.active]:after:opacity-100 max-[520px]:flex-1 max-[520px]:justify-center [[data-compact="2"]_&]:px-2.5 [[data-compact="3"]_&]:px-2 [[data-color="match"]_&]:bg-transparent [[data-pad-look]_&]:isolate [[data-pad-look]_&]:bg-transparent [[data-pad-look]_&]:transition-none [[data-pad-look]_&]:after:hidden [[data-pad-look]_&>svg]:transition-none [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])]:text-text-3 [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])>svg]:text-inherit [[data-pad-look][data-heading]_&]:data-[heading]:text-strong [[data-pad-look][data-heading]_&]:data-[heading]:[&>svg]:text-accent`}
+            className={`${tab === "library" && !pageOpen && top?.kind !== "game" ? "active " : ""}relative inline-flex h-9 items-center gap-[7px] rounded-lg px-3.5 font-medium text-text-3 transition-[background-color,color] duration-180 hover:bg-field hover:text-strong [&.active]:bg-field [&.active]:text-strong [&>svg]:transition-colors [&>svg]:duration-180 [&.active>svg]:text-accent after:absolute after:inset-x-3 after:bottom-px after:h-0.5 after:scale-x-0 after:rounded after:bg-[color-mix(in_srgb,var(--text-3)_40%,transparent)] after:opacity-0 after:transition-[transform,opacity] after:duration-180 after:content-[''] hover:after:scale-x-100 hover:after:opacity-100 [&.active]:after:scale-x-100 [&.active]:after:bg-accent [&.active]:after:opacity-100 max-[520px]:flex-1 max-[520px]:justify-center [[data-compact="1"]_&]:px-2.5 [[data-compact="2"]_&]:px-2.5 [[data-compact="3"]_&]:h-8 [[data-compact="3"]_&]:px-2 [[data-color="match"]_&]:bg-transparent [[data-pad-look]_&]:isolate [[data-pad-look]_&]:bg-transparent [[data-pad-look]_&]:transition-none [[data-pad-look]_&]:after:hidden [[data-pad-look]_&>svg]:transition-none [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])]:text-text-3 [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])>svg]:text-inherit [[data-pad-look][data-heading]_&]:data-[heading]:text-strong [[data-pad-look][data-heading]_&]:data-[heading]:[&>svg]:text-accent`}
             aria-current={tab === "library" && !top ? "page" : undefined}
             onClick={() => switchTab("library")}
           >
-            <Library size={16} aria-hidden="true" /> <Trans>Library</Trans> <span className='count ml-1 text-xs text-muted [[data-compact="3"]_&]:hidden'>{library.length}</span>
+            <Library size={16} aria-hidden="true" /> <Trans>Library</Trans> <span className='count ml-0.5 text-xs text-muted [[data-compact="3"]_&]:hidden'>{library.length}</span>
           </button>
           <button
-            className={`${(tab === "browse" && !pageOpen) || top?.kind === "game" ? "active " : ""}relative inline-flex items-baseline gap-[7px] rounded-lg px-3.5 py-[7px] font-medium text-text-3 transition-[background-color,color] duration-180 hover:bg-field hover:text-strong [&.active]:bg-field [&.active]:text-strong [&>svg]:self-center [&>svg]:transition-colors [&>svg]:duration-180 [&.active>svg]:text-accent after:absolute after:inset-x-3 after:bottom-px after:h-0.5 after:scale-x-0 after:rounded after:bg-[color-mix(in_srgb,var(--text-3)_40%,transparent)] after:opacity-0 after:transition-[transform,opacity] after:duration-180 after:content-[''] hover:after:scale-x-100 hover:after:opacity-100 [&.active]:after:scale-x-100 [&.active]:after:bg-accent [&.active]:after:opacity-100 max-[520px]:flex-1 max-[520px]:justify-center [[data-compact="2"]_&]:px-2.5 [[data-compact="3"]_&]:px-2 [[data-color="match"]_&]:bg-transparent [[data-pad-look]_&]:isolate [[data-pad-look]_&]:bg-transparent [[data-pad-look]_&]:transition-none [[data-pad-look]_&]:after:hidden [[data-pad-look]_&>svg]:transition-none [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])]:text-text-3 [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])>svg]:text-inherit [[data-pad-look][data-heading]_&]:data-[heading]:text-strong [[data-pad-look][data-heading]_&]:data-[heading]:[&>svg]:text-accent`}
+            className={`${(tab === "browse" && !pageOpen) || top?.kind === "game" ? "active " : ""}relative inline-flex h-9 items-center gap-[7px] rounded-lg px-3.5 font-medium text-text-3 transition-[background-color,color] duration-180 hover:bg-field hover:text-strong [&.active]:bg-field [&.active]:text-strong [&>svg]:transition-colors [&>svg]:duration-180 [&.active>svg]:text-accent after:absolute after:inset-x-3 after:bottom-px after:h-0.5 after:scale-x-0 after:rounded after:bg-[color-mix(in_srgb,var(--text-3)_40%,transparent)] after:opacity-0 after:transition-[transform,opacity] after:duration-180 after:content-[''] hover:after:scale-x-100 hover:after:opacity-100 [&.active]:after:scale-x-100 [&.active]:after:bg-accent [&.active]:after:opacity-100 max-[520px]:flex-1 max-[520px]:justify-center [[data-compact="1"]_&]:px-2.5 [[data-compact="2"]_&]:px-2.5 [[data-compact="3"]_&]:h-8 [[data-compact="3"]_&]:px-2 [[data-color="match"]_&]:bg-transparent [[data-pad-look]_&]:isolate [[data-pad-look]_&]:bg-transparent [[data-pad-look]_&]:transition-none [[data-pad-look]_&]:after:hidden [[data-pad-look]_&>svg]:transition-none [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])]:text-text-3 [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])>svg]:text-inherit [[data-pad-look][data-heading]_&]:data-[heading]:text-strong [[data-pad-look][data-heading]_&]:data-[heading]:[&>svg]:text-accent`}
             aria-current={tab === "browse" && !top ? "page" : undefined}
             onClick={() => switchTab("browse")}
           >
             <Compass size={16} aria-hidden="true" /> <Trans comment="The tab with the catalog of apps">Discover</Trans>
-            {catalogTotal !== undefined && <span className='count ml-1 text-xs text-muted [[data-compact="3"]_&]:hidden'>{catalogTotal}</span>}
+            {catalogTotal !== undefined && <span className='count ml-0.5 text-xs text-muted [[data-compact="3"]_&]:hidden'>{catalogTotal}</span>}
           </button>
         </nav>
         {/* The line under the open page while a controller's in use (top-bar-look.ts): here from the start, as putting it on the page restyled every card. */}
@@ -638,17 +645,24 @@ export function App() {
           if (settings.topBarLayoutTabs && (b === "layout" || b === "grid" || b === "row")) {
             if (b !== "layout" || tab !== "library") return null;
             const tabs: [Layout, string, ReactNode][] = [
-              ...(sidebarFits ? [["sidebar", t({ message: "List", comment: "Top bar's layout switch: the library as a list" }), <PanelLeft size={18} />] as [Layout, string, ReactNode]] : []),
-              ["grid", t({ message: "Grid", comment: "Top bar's layout switch: the library as a grid" }), <LayoutGrid size={18} />],
-              ["row", t({ message: "Simple", comment: "Top bar's layout switch: the library's Simple layout, one row" }), <Gamepad size={18} />],
+              ...(sidebarFits ? [["sidebar", t({ message: "List", comment: "Top bar's layout switch: the library as a list" }), <PanelLeft size={16} />] as [Layout, string, ReactNode]] : []),
+              ["grid", t({ message: "Grid", comment: "Top bar's layout switch: the library as a grid" }), <LayoutGrid size={16} />],
+              ["row", t({ message: "Simple", comment: "Top bar's layout switch: the library's Simple layout, one row" }), <Gamepad size={16} />],
             ];
             return (
-              <div key="layout-tabs" className="layout-tabs flex items-center gap-0.5 rounded-full bg-field p-[3px]" role="group" aria-label={t({ message: "Library layout", comment: "Top bar's layout switch: List, Grid and Simple" })}>
+              <div
+                key="layout-tabs"
+                data-topbar-item="layout-tabs"
+                data-topbar-tier="1"
+                className='layout-tabs flex h-9 flex-none items-center gap-0.5 rounded-lg bg-field p-[3px] [[data-compact="3"]_&]:h-8 data-[topbar-overflow]:hidden'
+                role="group"
+                aria-label={t({ message: "Library layout", comment: "Top bar's layout switch: List, Grid and Simple" })}
+              >
                 {tabs.map(([layout, says, icon]) => (
                   <button
                     key={layout}
                     type="button"
-                    className="grid h-7 w-[30px] cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-text-2 transition-[background-color,color,box-shadow] duration-180 hover:text-strong aria-pressed:bg-[var(--segment-on)] aria-pressed:text-accent aria-pressed:shadow-[0_1px_3px_var(--card-shadow),inset_0_0_0_1px_var(--line-strong)]"
+                    className='grid h-[30px] w-[30px] cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-text-2 transition-[background-color,color,box-shadow] duration-180 hover:text-strong aria-pressed:bg-[var(--segment-on)] aria-pressed:text-accent aria-pressed:shadow-[0_1px_3px_var(--card-shadow),inset_0_0_0_1px_var(--line-strong)] [[data-compact="3"]_&]:h-[26px] [[data-compact="3"]_&]:w-[26px]'
                     aria-pressed={pickedLayout === layout}
                     aria-label={says}
                     title={says}
@@ -661,10 +675,11 @@ export function App() {
             );
           }
           // A line the player put between buttons.
-          if (isDivider(b)) return <span key={b} className='topbar-divider h-[22px] w-px flex-none self-center bg-line-strong [[data-compact="3"]_&]:hidden' aria-hidden="true" />;
+          if (isDivider(b)) return <span key={b} className='topbar-divider mx-1 h-4 w-px flex-none self-center bg-line-strong [[data-compact="1"]_&]:mx-0.5 [[data-compact="2"]_&]:mx-0.5 [[data-compact="3"]_&]:hidden' aria-hidden="true" />;
           // Its name beside its icon, where the player asked for names.
-          const name = (isPageButton(b) ? (settings.topBarPageNames ?? true) : settings.topBarNames) ? topBarLabel(b) : undefined;
-          const nameText = name && <span className={TOPBAR_NAME_CLASS}>{name}</span>;
+          const pageBtn = isPageButton(b);
+          const name = (pageBtn ? (settings.topBarPageNames ?? true) : settings.topBarNames) ? topBarLabel(b) : undefined;
+          const nameText = name && <span className={pageBtn ? TOPBAR_PAGE_NAME_CLASS : TOPBAR_ACTION_NAME_CLASS}>{name}</span>;
           switch (b) {
             case "account":
               return <AccountButton key={b} onSignIn={() => setSigningIn(true)} named={Boolean(name)} />;
@@ -684,13 +699,15 @@ export function App() {
                   <button
                     key={b}
                     type="button"
+                    data-topbar-item={b}
+                    data-topbar-tier="1"
                     className={`${topbarIconClass(b === "layout" ? "layout-button" : b === "grid" ? "grid-button" : "row-button", Boolean(name))} ${pressedSvg}`}
                     aria-label={says}
                     aria-pressed={on}
                     title={says}
                     onClick={() => toggleLayout(layout)}
                   >
-                    {b === "layout" ? <PanelLeft size={19} /> : b === "grid" ? <LayoutGrid size={19} /> : <Gamepad size={19} />}
+                    {b === "layout" ? <PanelLeft size={18} /> : b === "grid" ? <LayoutGrid size={18} /> : <Gamepad size={18} />}
                     {nameText}
                   </button>
                 )
@@ -702,13 +719,15 @@ export function App() {
                 <button
                   key={b}
                   type="button"
+                  data-topbar-item={b}
+                  data-topbar-tier="1"
                   className={topbarIconClass("fullscreen-button", Boolean(name))}
                   aria-label={isFullscreen ? t`Exit full screen` : t`Full screen`}
                   aria-pressed={isFullscreen}
                   title={isFullscreen ? t`Exit full screen` : t`Full screen`}
                   onClick={toggleFullscreen}
                 >
-                  {isFullscreen ? <Minimize size={19} /> : <Maximize size={19} />}
+                  {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
                   {nameText}
                 </button>
               );
@@ -717,28 +736,30 @@ export function App() {
                 <button
                   key={b}
                   type="button"
+                  data-topbar-item={b}
+                  data-topbar-tier="1"
                   className={`${topbarIconClass("sound-button", Boolean(name))}${muted ? " text-muted" : ""}`}
                   aria-label={muted ? t`Unmute Quiver` : t`Mute Quiver`}
                   aria-pressed={muted}
                   title={muted ? t`Unmute Quiver` : t`Mute Quiver`}
                   onClick={toggleSoundMute}
                 >
-                  {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+                  {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
                   {nameText}
                 </button>
               );
             case "theme":
               // Day, night or the system's, in turn: its icon the one in use (Settings → Interface's Theme is the same).
               return (
-                <button key={b} type="button" className={topbarIconClass("theme-button", Boolean(name))} aria-label={themeName} title={themeName} onClick={nextTheme}>
-                  {settings.theme === "light" ? <Sun size={19} /> : settings.theme === "dark" ? <Moon size={19} /> : <MonitorCog size={19} />}
+                <button key={b} type="button" data-topbar-item={b} data-topbar-tier="1" className={topbarIconClass("theme-button", Boolean(name))} aria-label={themeName} title={themeName} onClick={nextTheme}>
+                  {settings.theme === "light" ? <Sun size={18} /> : settings.theme === "dark" ? <Moon size={18} /> : <MonitorCog size={18} />}
                   {nameText}
                 </button>
               );
             case "tv":
               return (
-                <button key={b} className={topbarIconClass("tv-button", Boolean(name))} aria-label={t`TV mode`} title={t`TV mode: for a controller, the couch and a Steam Deck`} onClick={() => setTv(true)}>
-                  <Tv size={19} />
+                <button key={b} data-topbar-item={b} data-topbar-tier="1" className={topbarIconClass("tv-button", Boolean(name))} aria-label={t`TV mode`} title={t`TV mode: for a controller, the couch and a Steam Deck`} onClick={() => setTv(true)}>
+                  <Tv size={18} />
                   {nameText}
                 </button>
               );
@@ -748,19 +769,68 @@ export function App() {
               return <AnnouncementsButton key={b} onOpen={() => setAnnouncementsOpen(true)} name={name} />;
             case "downloads":
               return <DownloadsButton key={b} open={top?.kind === "downloads"} onOpen={openDownloads} name={name} />;
-            case "settings":
+            case "settings": {
+              const overflowBadgeTotal = Object.values(topBarOverflow.badges).reduce((sum, n) => sum + n, 0);
+              const moreLabel = t({ message: "More buttons", comment: "Top bar overflow button shown when more buttons are enabled than fit in the current window width" });
               return (
-                <button key={b} className={topbarPageBtnClass("settings-button", top?.kind === "settings", Boolean(name))} aria-label={t`Settings`} title={t`Settings`} aria-current={top?.kind === "settings" ? "page" : undefined} onClick={openSettings}>
-                  <SettingsIcon size={19} />
-                  {nameText}
-                </button>
+                <Fragment key={b}>
+                  <button
+                    type="button"
+                    className={`icon topbar-more relative hidden size-8 flex-none place-items-center rounded-lg border-0 bg-transparent p-0 text-text-2 transition-[background-color,color] duration-150 hover:bg-field hover:text-strong aria-expanded:bg-field aria-expanded:text-strong [[data-has-overflow]_&]:grid [[data-color="match"]_&]:bg-transparent`}
+                    aria-label={moreLabel}
+                    title={moreLabel}
+                    aria-haspopup="menu"
+                    aria-expanded={Boolean(overflowMenu)}
+                    onPointerDown={(e) => {
+                      if (overflowMenu) e.stopPropagation();
+                    }}
+                    onClick={(e) => {
+                      if (overflowMenu) return setOverflowMenu(null);
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setOverflowMenu({ x: rect.right, y: rect.bottom + 6 });
+                    }}
+                  >
+                    <MoreHorizontal size={18} aria-hidden="true" />
+                    {(overflowBadgeTotal > 0 || topBarOverflow.busy) && (
+                      <span
+                        className={`pointer-events-none absolute -top-0.5 -right-0.5 rounded-full bg-accent text-center text-[11px] font-bold text-on-accent ${
+                          overflowBadgeTotal > 0 ? "h-4 min-w-4 px-1 leading-4" : "size-2"
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {overflowBadgeTotal > 0 ? (overflowBadgeTotal > 99 ? "99+" : overflowBadgeTotal) : null}
+                      </span>
+                    )}
+                  </button>
+                  <button className={topbarPageBtnClass("settings-button", top?.kind === "settings", Boolean(name))} aria-label={t`Settings`} title={t`Settings`} aria-current={top?.kind === "settings" ? "page" : undefined} onClick={openSettings}>
+                    <SettingsIcon size={18} />
+                    {nameText}
+                  </button>
+                </Fragment>
               );
+            }
           }
         })}
         <WindowControls buttons={buttons} maximized={maximized} />
       </header>
       {topBarMenu && (
         <TopBarMenu x={topBarMenu.x} y={topBarMenu.y} active={top?.kind === "community" || top?.kind === "downloads" ? top.kind : undefined} onAct={topBarAct} onSettings={() => open({ kind: "settings", section: "look", anchor: "top-bar" })} onClose={closeTopBarMenu} />
+      )}
+      {overflowMenu && topBarOverflow.ids.length > 0 && (
+        <TopBarOverflowMenu
+          x={overflowMenu.x}
+          y={overflowMenu.y}
+          items={topBarOverflow.ids}
+          activePage={top?.kind === "community" || top?.kind === "downloads" ? top.kind : undefined}
+          activeLayout={tab === "library" ? pickedLayout : undefined}
+          sidebarFits={sidebarFits}
+          themeName={themeName}
+          accountName={accountUser?.name}
+          badges={topBarOverflow.badges}
+          onAct={topBarAct}
+          onSettings={() => open({ kind: "settings", section: "look", anchor: "top-bar" })}
+          onClose={closeOverflowMenu}
+        />
       )}
       <main ref={main} className={`${top ? "app-main " : ""}min-h-0 flex-1`}>
         {/*
@@ -1191,24 +1261,8 @@ function BrowsePage({
   // What each filter of several choices has picked, as its pill reads: unset while it's none.
   const consolesOn = pickedLabel("console", filters.consoles, consoleNames);
   const typesOn = pickedLabel("projectType", filters.projectTypes, consoleNames);
-  const verdictLabels: Record<Verdict, string> = {
-    runs: t`Runs great`,
-    minor: t({ message: "Minor issues", comment: "Verdict filter: most players said it runs well, with minor issues" }),
-    major: t({ message: "Major issues", comment: "Verdict filter: most players said it runs poorly, with major issues" }),
-    broken: t`Doesn't run`,
-    unrated: t`Not rated yet`,
-  };
-  const formatLabels: Record<ReleaseFormat, string> = {
-    archive: t({ message: "Archive (.zip, .7z, .tar)", comment: "Download format filter: compressed archive files" }),
-    exe: t({ message: "EXE", comment: "Download format filter: Windows .exe executable or installer" }),
-    msi: t({ message: "MSI", comment: "Download format filter: Windows .msi installer package" }),
-    appimage: t({ message: "AppImage", comment: "Download format filter: Linux AppImage package" }),
-    flatpak: t({ message: "Flatpak", comment: "Download format filter: Linux Flatpak bundle" }),
-    dmg: t({ message: "DMG", comment: "Download format filter: macOS .dmg disk image" }),
-    apk: t({ message: "APK", comment: "Download format filter: Android .apk package" }),
-  };
-  const verdictsOn = filters.verdicts?.length ? filters.verdicts.map((v) => verdictLabels[v]).join(", ") : undefined;
-  const formatsOn = filters.formats?.length ? filters.formats.map((f) => formatLabels[f]).join(", ") : undefined;
+  const verdictsOn = pickedLabel("verdict", filters.verdicts, consoleNames);
+  const formatsOn = pickedLabel("format", filters.formats, consoleNames);
   /** A filter's pill: `on` names it while it differs from the default, and removing it goes back to the default. */
   const pill = (key: "ai" | "setup", on: string | undefined, select: ReactNode) =>
     !on && !filtersOpen ? null : (
@@ -1480,7 +1534,7 @@ function BrowsePage({
               t({ message: "Player reports", comment: "Catalog filter for what players say about an app" }),
               verdictsOn ?? t`Any player reports`,
               verdictsOn,
-              VERDICTS.map((value) => ({ value, label: verdictLabels[value] })),
+              verdictOptions(),
               { collapseAll: true },
             )}
             {list(
@@ -1488,7 +1542,7 @@ function BrowsePage({
               t({ message: "Download format", comment: "Catalog filter for the file formats an app's releases provide" }),
               formatsOn ?? t`Any format`,
               formatsOn,
-              RELEASE_FORMATS.map((value) => ({ value, label: formatLabels[value] })),
+              releaseFormatOptions(),
               { collapseAll: true },
             )}
             {/* Up here with the filters, not under the list, which loads more as it's reached. */}
@@ -1519,8 +1573,8 @@ function BrowsePage({
             )}
           </span>
           {filtering > 0 && (
-            <span className="filter-actions col-start-3 justify-self-end max-[760px]:col-start-1 max-[760px]:justify-self-start">
-              <button type="button" className="text-button rounded-md px-2 py-1 text-[13px] font-medium text-accent transition-colors hover:bg-accent-soft" onClick={() => choose({ platforms: ["here"], sort: filters.sort })}>
+            <span className="filter-actions col-start-3 justify-self-end whitespace-nowrap max-[760px]:col-start-1 max-[760px]:justify-self-start">
+              <button type="button" className="text-button rounded-md px-2 py-1 text-[13px] font-medium whitespace-nowrap text-accent transition-colors hover:bg-accent-soft" onClick={() => choose({ platforms: ["here"], sort: filters.sort })}>
                 <Trans>Clear all</Trans>
               </button>
             </span>
@@ -3366,23 +3420,27 @@ function AccountButton({ onSignIn, named }: { onSignIn: () => void; named?: bool
   if (!ready) return null;
   const name = user?.name ?? "";
   return (
-    <div className={`${named ? "account" : "account icon-only"} flex items-center gap-3 max-[520px]:ml-auto max-[520px]:min-w-0`}>
+    <div
+      data-topbar-item="account"
+      data-topbar-tier="2"
+      className={`${named ? "account" : "account icon-only"} flex flex-none items-center gap-2 max-[520px]:min-w-0 data-[topbar-overflow]:hidden`}
+    >
       {user ? (
         // One button with the player's name; Sign out is in its menu.
         <Popover
           label={t`Account: ${name}`}
-          className={`account-button inline-flex items-center bg-transparent text-[13px] font-medium hover:bg-field hover:text-strong aria-expanded:bg-field aria-expanded:text-strong [&>svg:first-child]:flex-none [&>svg:first-child]:fill-[color-mix(in_srgb,var(--accent)_35%,transparent)] [&>svg:first-child]:text-accent ${
+          className={`account-button inline-flex items-center rounded-lg bg-transparent text-[13px] font-medium hover:bg-field hover:text-strong aria-expanded:bg-field aria-expanded:text-strong [&>svg:first-child]:flex-none [&>svg:first-child]:fill-[color-mix(in_srgb,var(--accent)_35%,transparent)] [&>svg:first-child]:text-accent ${
             named
-              ? "max-w-[220px] gap-[7px] rounded-lg py-1.5 pr-2.5 pl-2 [&>svg:last-child]:flex-none [&>svg:last-child]:text-muted [&>svg:last-child]:transition-transform [&>svg:last-child]:duration-150 aria-expanded:[&>svg:last-child]:rotate-180"
-              : "size-[34px] justify-center rounded-full p-0 [&>svg:last-child]:hidden"
+              ? 'h-9 max-w-[220px] gap-1.5 px-2.5 [[data-compact="2"]_&]:size-9 [[data-compact="2"]_&]:justify-center [[data-compact="2"]_&]:p-0 [[data-compact="3"]_&]:size-8 [[data-compact="3"]_&]:justify-center [[data-compact="3"]_&]:p-0 max-[520px]:size-8 max-[520px]:justify-center max-[520px]:p-0 [&>svg:last-child]:flex-none [&>svg:last-child]:text-muted [&>svg:last-child]:transition-transform [&>svg:last-child]:duration-150 [[data-compact="2"]_&>svg:last-child]:hidden [[data-compact="3"]_&>svg:last-child]:hidden max-[520px]:[&>svg:last-child]:hidden aria-expanded:[&>svg:last-child]:rotate-180'
+              : 'size-9 justify-center p-0 max-[520px]:size-8 [[data-compact="3"]_&]:size-8 [&>svg:last-child]:hidden'
           }`}
           align="end"
           role="menu"
           panel="account-menu min-w-[200px]"
           icon={
             <>
-              <CircleUser size={17} aria-hidden="true" />
-              <span className={named ? 'min-w-0 truncate max-[900px]:hidden [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden [.tv-mode_&]:hidden' : "hidden"}>{user.name}</span>
+              <CircleUser size={18} aria-hidden="true" />
+              <span className={named ? 'min-w-0 truncate max-[520px]:hidden [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden [.tv-mode_&]:hidden' : "hidden"}>{user.name}</span>
               <ChevronDown size={14} aria-hidden="true" />
             </>
           }
@@ -3405,7 +3463,7 @@ function AccountButton({ onSignIn, named }: { onSignIn: () => void; named?: bool
                 {/* Where the button is only its icon (names off, or a phone), the name is here, ticked as signed in. */}
                 <p
                   className={`account-menu-name mb-1 max-w-[260px] items-center gap-2 border-b border-line px-2.5 pt-1.5 pb-2 text-[13px] text-muted [overflow-wrap:anywhere] [&_strong]:font-semibold [&_strong]:text-strong ${
-                    named ? 'hidden max-[900px]:flex in-[body:has(.topbar[data-compact="2"])]:flex in-[body:has(.topbar[data-compact="3"])]:flex' : "flex"
+                    named ? 'hidden max-[520px]:flex in-[body:has(.topbar[data-compact="2"])]:flex in-[body:has(.topbar[data-compact="3"])]:flex' : "flex"
                   }`}
                 >
                   <CircleCheck size={15} className="account-menu-check flex-none text-[#22c55e]" aria-hidden="true" />
@@ -3428,14 +3486,14 @@ function AccountButton({ onSignIn, named }: { onSignIn: () => void; named?: bool
       ) : (
         <button
           onClick={onSignIn}
-          className={`account-sign-in inline-flex items-center bg-transparent text-[13px] font-medium hover:bg-field hover:text-strong [&>svg]:flex-none [&>svg]:fill-none [&>svg]:text-text-3 hover:[&>svg]:text-strong ${
-            named ? "gap-[7px] rounded-lg px-3.5 py-[7px]" : "size-[34px] justify-center rounded-full p-0"
+          className={`account-sign-in inline-flex items-center rounded-lg bg-transparent text-[13px] font-medium transition-[background-color,color] duration-150 hover:bg-field hover:text-strong [&>svg]:flex-none [&>svg]:fill-none [&>svg]:text-text-3 hover:[&>svg]:text-strong ${
+            named ? 'h-9 gap-1.5 px-2.5 [[data-compact="2"]_&]:size-9 [[data-compact="2"]_&]:justify-center [[data-compact="2"]_&]:p-0 [[data-compact="3"]_&]:size-8 [[data-compact="3"]_&]:justify-center [[data-compact="3"]_&]:p-0 max-[520px]:size-8 max-[520px]:justify-center max-[520px]:p-0' : 'size-9 justify-center p-0 max-[520px]:size-8 [[data-compact="3"]_&]:size-8'
           }`}
           aria-label={t`Sign in`}
           title={t`Sign in`}
         >
-          <CircleUser size={17} aria-hidden="true" />
-          <span className={named ? undefined : "hidden"}>
+          <CircleUser size={18} aria-hidden="true" />
+          <span className={named ? TOPBAR_ACTION_NAME_CLASS : "hidden"}>
             <Trans>Sign in</Trans>
           </span>
         </button>

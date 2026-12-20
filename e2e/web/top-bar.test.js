@@ -137,3 +137,79 @@ test("the window's buttons stay in the corner of a bar still too wide", async ()
     await opened.close();
   }
 });
+
+test("with all top bar buttons enabled, crowded narrow windows fold extra buttons into the More overflow menu without overlapping window controls", async () => {
+  const now = Date.now();
+  const opened = await openApp({
+    width: 640,
+    height: 700,
+    state: {
+      library: [{ id: "entry_test-port", slug: "test-port", addedAt: now - 1000 }],
+      installs: { "entry_test-port": { dir: "/apps/test-port", version: "0.9.0", installedAt: now - 2000, executables: ["test-port"] } },
+      settings: { topBarHidden: [], topBarColor: "acrylic", topBarPageNames: true },
+    },
+  });
+  const { page } = opened;
+  try {
+    await page.locator(".topbar").waitFor();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+    const checkNoOverlap = async (label) => {
+      const state = await page.evaluate(() => {
+        const bar = document.querySelector(".topbar");
+        const shell = document.querySelector(".shell");
+        const wc = document.querySelector(".window-controls").getBoundingClientRect();
+        const visible = [...bar.querySelectorAll(":scope > button, :scope > .account, :scope > .layout-tabs")]
+          .filter((el) => el.getClientRects().length > 0 && !el.classList.contains("brand"))
+          .map((el) => el.getBoundingClientRect());
+        return {
+          past: shell.scrollWidth - shell.clientWidth,
+          hasOverflow: "hasOverflow" in bar.dataset,
+          overflows: "overflows" in bar.dataset,
+          wcLeft: wc.left,
+          wcRight: wc.right,
+          maxRight: Math.max(0, ...visible.map((r) => r.right)),
+        };
+      });
+      assert.equal(state.past, 0, `${label}: no horizontal scroll`);
+      assert.equal(state.overflows, false, `${label}: no uncontained overflow`);
+      assert.ok(state.maxRight <= state.wcLeft + 0.5, `${label}: buttons (${state.maxRight}) never overlap window controls (${state.wcLeft})`);
+      assert.ok(state.wcRight <= (await page.evaluate(() => innerWidth)) + 0.5, `${label}: window controls stay in viewport`);
+      return state;
+    };
+
+    // At 640px with all buttons enabled, extra buttons fold into the More (`···`) menu.
+    const narrow = await checkNoOverlap("640px crowded");
+    assert.equal(narrow.hasOverflow, true, "More button appears when crowded at 640px");
+    const moreBtn = page.locator(".topbar .topbar-more");
+    assert.equal(await moreBtn.isVisible(), true);
+    assert.equal(await page.locator(".topbar button[aria-label='Settings']").isVisible(), true, "Settings stays pinned in the bar");
+
+    // Clicking More opens the overflow menu and lets the user act on an overflowed button end-to-end.
+    await moreBtn.click();
+    const menu = page.locator(".top-bar-overflow-menu");
+    await menu.waitFor();
+    const muteItem = menu.locator('[data-overflow-action="sound"]');
+    await muteItem.waitFor();
+    await muteItem.click();
+    await menu.waitFor({ state: "detached" });
+
+    // Re-opening More reflects the updated muted state.
+    await moreBtn.click();
+    await menu.waitFor();
+    await menu.getByRole("menuitem", { name: "Unmute sound" }).waitFor();
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+
+    // Widening to 760px and 1280px restores buttons into the bar and hides More with zero overlap.
+    for (const width of [760, 960, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const wide = await checkNoOverlap(`${width}px crowded`);
+      assert.equal(wide.hasOverflow, false, `More button hides once everything fits at ${width}px`);
+    }
+    assert.equal(await page.locator(".topbar .sound-button").getAttribute("aria-pressed"), "true", "mute state toggled from overflow menu persists on the restored bar button");
+  } finally {
+    await opened.close();
+  }
+});

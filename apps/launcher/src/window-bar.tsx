@@ -148,7 +148,7 @@ const EDGE_CLASS: Record<Edge, string> = {
   sw: "bottom-0 left-0 size-2.5 cursor-nesw-resize",
 };
 const WINDOW_BTN_CLASS =
-  "grid h-[34px] min-h-0 w-10 place-items-center rounded-lg text-text-3 transition-[background-color,color] duration-120 hover:bg-[color-mix(in_srgb,var(--accent)_45%,#0b1220)] hover:text-white focus-visible:-outline-offset-2";
+  'grid h-9 min-h-0 w-10 place-items-center rounded-lg text-text-3 transition-[background-color,color] duration-120 hover:bg-[color-mix(in_srgb,var(--accent)_45%,#0b1220)] hover:text-white focus-visible:-outline-offset-2 [[data-compact="3"]_&]:h-8 [[data-compact="3"]_&]:w-9';
 
 /**
  * Where the window goes as `edge` is pulled `dx` and `dy` screen pixels from where it was at `start`: the far side
@@ -246,7 +246,7 @@ export function WindowControls({ buttons, maximized }: { buttons: WindowButtons;
   // Settings → UI → Top Bar's Hide window buttons: in full screen, hide the window buttons.
   if (buttons === "fullscreen" && settings.windowButtonsFullscreenOff) return <div className="window-controls-gap w-2 flex-none" aria-hidden="true" />;
   return (
-    <div className='window-controls sticky right-0 z-[1] -my-3 ml-0 flex flex-none items-center gap-1 self-stretch pr-2 max-[600px]:-my-2.5 max-[600px]:-ml-0.5 [[data-compact="2"]_&]:-ml-1.5 [[data-compact="3"]_&]:-ml-1.5 [[data-overflows]_&]:bg-[linear-gradient(var(--topbar),var(--topbar)),var(--bg)] [[data-color="match"][data-overflows]_&]:bg-bg [[data-pad-look]_&]:order-6 [[data-pad-look]_&]:-ml-4 [[data-pad-look][data-compact="2"]_&]:-ml-1.5 [[data-pad-look][data-compact="3"]_&]:-ml-1.5'>
+    <div className='window-controls sticky right-0 z-[1] -my-2.5 ml-1 flex flex-none items-center gap-0.5 self-stretch pr-2 before:mr-1.5 before:h-4 before:w-px before:flex-none before:bg-line before:content-[""] [[data-compact="3"]_&]:ml-0.5 [[data-compact="3"]_&]:before:mr-1 [[data-overflows]_&]:bg-panel [[data-overflows]_&]:pl-1 [[data-color="match"][data-overflows]_&]:bg-bg [[data-pad-look]_&]:order-6 [[data-pad-look]_&]:ml-1'>
       {buttons !== "close" && (
         <>
           <button className={WINDOW_BTN_CLASS} aria-label={minimize} title={minimize} onClick={() => void native.minimize()}>
@@ -264,7 +264,7 @@ export function WindowControls({ buttons, maximized }: { buttons: WindowButtons;
         </>
       )}
       <button
-        className="close-window grid h-[34px] min-h-0 w-10 place-items-center rounded-lg text-text-3 transition-[background-color,color] duration-120 hover:bg-[#8f1d14] hover:text-white focus-visible:-outline-offset-2"
+        className='close-window grid h-9 min-h-0 w-10 place-items-center rounded-lg text-text-3 transition-[background-color,color] duration-120 hover:bg-[#8f1d14] hover:text-white focus-visible:-outline-offset-2 [[data-compact="3"]_&]:h-8 [[data-compact="3"]_&]:w-9'
         aria-label={close}
         title={close}
         onClick={() => void native.closeWindow()}
