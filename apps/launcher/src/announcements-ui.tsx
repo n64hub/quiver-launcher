@@ -17,6 +17,7 @@ import { dayLabel } from "./sidebar";
 import { track, trackScreen } from "./telemetry";
 import { bannerAnnouncement, keptDismissals, sorted, useAnnouncementList } from "./announcements";
 import { closesOutside } from "./overlay";
+import { TOPBAR_ACTION_NAME_CLASS, topbarIconClass } from "./top-bar-buttons";
 
 /** Dismissing and showing again, saved on this computer. */
 function useDismissals() {
@@ -102,15 +103,17 @@ export function AnnouncementsButton({ onOpen, name }: { onOpen: () => void; name
   const waiting = sorted(list ?? [], dismissed).shown.length + notices.length;
   return (
     <button
-      className={`icon announcements-button relative h-[34px] transition-colors hover:bg-field hover:text-strong max-[520px]:p-1.5 [[data-color="match"]_&]:bg-transparent ${name ? 'named inline-flex w-auto items-center gap-[7px] rounded-full py-0 pr-3 pl-2 [[data-compact="2"]_&]:p-2 [[data-compact="3"]_&]:p-1.5' : 'grid w-[34px] place-items-center rounded-full p-0 [[data-compact="3"]_&]:p-1.5'}`}
+      className={`${topbarIconClass("announcements-button", Boolean(name))} relative`}
       aria-label={waiting ? t`Announcements: ${plural(waiting, { one: "# new", other: "# new" })}` : t`Announcements`}
       title={t`Announcements`}
+      data-topbar-item="announcements"
+      data-topbar-tier="1"
       onClick={onOpen}
     >
       <Megaphone size={18} />
-      {name && <span className='topbar-name text-[13px] font-medium whitespace-nowrap [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden'>{name}</span>}
+      {name && <span className={TOPBAR_ACTION_NAME_CLASS}>{name}</span>}
       {waiting > 0 && (
-        <span className="downloads-count absolute -top-[3px] -right-[5px] h-[17px] min-w-[17px] rounded-full bg-accent px-1 text-center text-[11px] leading-[17px] font-bold text-on-accent" aria-hidden="true">
+        <span className="downloads-count absolute -top-0.5 -right-0.5 h-4 min-w-4 rounded-full bg-accent px-1 text-center text-[11px] leading-4 font-bold text-on-accent" aria-hidden="true">
           {waiting}
         </span>
       )}

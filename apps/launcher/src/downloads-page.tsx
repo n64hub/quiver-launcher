@@ -23,7 +23,7 @@ import { ChangelogDialog } from "./detail";
 import { isCustom, isLocal } from "./custom";
 import { cacheOf, fetches } from "./cache";
 import { clearCacheFiles, fetchNow, useFetchState, type CacheFile } from "./cache-fetch";
-import { topbarPageBtnClass } from "./top-bar-buttons";
+import { TOPBAR_PAGE_NAME_CLASS, topbarPageBtnClass } from "./top-bar-buttons";
 
 /** What's downloading and waiting, and the apps by the player's names for them. */
 function useDownloads() {
@@ -77,6 +77,8 @@ export function DownloadsButton({ open, onOpen, name }: { open: boolean; onOpen:
       title={t`Downloads`}
       aria-current={open ? "page" : undefined}
       data-busy={busy || undefined}
+      data-topbar-item="downloads"
+      data-topbar-tier="3"
       onClick={onOpen}
     >
       {name ? (
@@ -90,9 +92,9 @@ export function DownloadsButton({ open, onOpen, name }: { open: boolean; onOpen:
           <Download size={18} />
         </>
       )}
-      {name && <span className='topbar-name text-[13px] font-medium whitespace-nowrap [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden'>{name}</span>}
+      {name && <span className={TOPBAR_PAGE_NAME_CLASS}>{name}</span>}
       {waiting > 0 && (
-        <span className="downloads-count absolute -top-[3px] -right-[5px] h-[17px] min-w-[17px] rounded-full bg-accent px-1 text-center text-[11px] leading-[17px] font-bold text-on-accent" aria-hidden="true">
+        <span className="downloads-count absolute -top-0.5 -right-0.5 h-4 min-w-4 rounded-full bg-accent px-1 text-center text-[11px] leading-4 font-bold text-on-accent" aria-hidden="true">
           {waiting > 99 ? "99+" : waiting}
         </span>
       )}

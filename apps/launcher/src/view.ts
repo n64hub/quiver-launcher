@@ -6,7 +6,7 @@
  */
 import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
-import type { Entry } from "@quiverlauncher/api";
+import { RELEASE_FORMATS, VERDICTS, type Entry, type ReleaseFormat, type Verdict } from "@quiverlauncher/api";
 import { CARD_DETAILS, coverOf, type CardDetail } from "@quiverlauncher/ui";
 
 /**
@@ -360,6 +360,10 @@ export type LibraryFilters = {
   consoles?: string[];
   /** Apps of any of these kinds. */
   projectTypes?: string[];
+  /** Apps whose player-report verdict is any of these (runs, minor, major, broken, unrated). */
+  verdicts?: Verdict[];
+  /** Apps offering any of these downloadable release formats (archive, exe, msi, appimage, flatpak, dmg, apk). */
+  formats?: ReleaseFormat[];
   ai?: "no-generated" | "no-ai";
   tag?: string;
   installed?: "yes" | "no";
@@ -389,10 +393,16 @@ export function keptFilters(saved: Record<string, string | string[]> = {}, tab?:
   };
   const { ai, tag, managed } = saved;
   const installed = tab === "installed" ? "yes" : tab === "not-installed" ? "no" : saved.installed;
+  const rawVerdicts = many(saved.verdicts, saved.verdict);
+  const verdicts = VERDICTS.filter((v): v is Verdict => Boolean(rawVerdicts?.includes(v)));
+  const rawFormats = many(saved.formats, saved.format);
+  const formats = RELEASE_FORMATS.filter((f): f is ReleaseFormat => Boolean(rawFormats?.includes(f)));
   return Object.fromEntries(
     Object.entries({
       consoles: many(saved.consoles, saved.console),
       projectTypes: many(saved.projectTypes, saved.projectType),
+      verdicts: verdicts.length && verdicts.length < VERDICTS.length ? verdicts : undefined,
+      formats: formats.length && formats.length < RELEASE_FORMATS.length ? formats : undefined,
       tag: one(tag),
       ai: ai === "no-generated" || ai === "no-ai" ? ai : undefined,
       installed: installed === "yes" || installed === "no" ? installed : undefined,

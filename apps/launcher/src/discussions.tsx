@@ -28,7 +28,7 @@ import {
 import { useAccount, useLive } from "./account";
 import { aheadOn, watchAhead } from "./ahead";
 import { ErrorBoundary } from "./boundary";
-import { topbarPageBtnClass } from "./top-bar-buttons";
+import { TOPBAR_PAGE_NAME_CLASS, topbarPageBtnClass } from "./top-bar-buttons";
 import { isOwn } from "./custom";
 import { pageArea } from "./spatial";
 import { tvModeOn, useLauncher } from "./store";
@@ -1437,11 +1437,13 @@ export function CommunityButton({ open, onOpen, name }: { open: boolean; onOpen:
       aria-label={t`Community`}
       title={t`Community`}
       aria-current={open ? "page" : undefined}
+      data-topbar-item="community"
+      data-topbar-tier="3"
       onClick={onOpen}
       {...aheadOn("community", community)}
     >
-      <MessagesSquare size={19} />
-      {name && <span className='topbar-name text-[13px] font-medium whitespace-nowrap [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden'>{name}</span>}
+      <MessagesSquare size={18} />
+      {name && <span className={TOPBAR_PAGE_NAME_CLASS}>{name}</span>}
       {live && user && (
         <ErrorBoundary fallback={() => null}>
           <NewComments />
@@ -1452,7 +1454,7 @@ export function CommunityButton({ open, onOpen, name }: { open: boolean; onOpen:
 }
 
 function NewComments({
-  className = "downloads-count absolute -top-[3px] -right-[5px] h-[17px] min-w-[17px] rounded-full bg-accent px-1 text-center text-[11px] leading-[17px] font-bold text-on-accent",
+  className = "downloads-count absolute -top-0.5 -right-0.5 h-4 min-w-4 rounded-full bg-accent px-1 text-center text-[11px] leading-4 font-bold text-on-accent",
 }: {
   className?: string;
 }) {

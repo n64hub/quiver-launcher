@@ -1543,6 +1543,7 @@ msgid "Account"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Account: {name}"
 msgstr "帳戶：{name}"
 
@@ -2055,10 +2056,12 @@ msgid "Any AI use"
 msgstr "任意 AI 使用情況"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Any format"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Any player reports"
 msgstr ""
 
@@ -2091,7 +2094,7 @@ msgid "Anything the next player should know? (optional)"
 msgstr ""
 
 #. Download format filter: Android .apk package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "APK"
 msgstr ""
 
@@ -2152,7 +2155,7 @@ msgid "appearance dark mode light mode colors"
 msgstr "外觀 深色模式 淺色模式 顏色"
 
 #. Download format filter: Linux AppImage package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "AppImage"
 msgstr ""
 
@@ -2292,7 +2295,7 @@ msgid "Apps you install from now on are kept as they install. Check now keeps th
 msgstr "從現在起安裝的應用程式會在安裝時保留。「立即檢查」會保留每個應用程式已安裝的版本。"
 
 #. Download format filter: compressed archive files
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Archive (.zip, .7z, .tar)"
 msgstr ""
 
@@ -4516,12 +4519,12 @@ msgid "Divider"
 msgstr ""
 
 #. Download format filter: macOS .dmg disk image
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "DMG"
 msgstr ""
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Doesn't run"
@@ -4588,9 +4591,12 @@ msgid "Download failed"
 msgstr "下載失敗"
 
 #. Catalog filter for the file formats an app's releases provide
+#. Catalog filter for the file formats an app's releases provide
+#. Catalog filter for the file formats an app's releases provide
 #. The kind of file a Linux app installs from: an archive, an AppImage or a Flatpak bundle
 #: ../../apps/launcher/src/app-files.tsx
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Download format"
 msgstr "下載格式"
 
@@ -4896,7 +4902,7 @@ msgid "Evidence"
 msgstr "證據"
 
 #. Download format filter: Windows .exe executable or installer
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "EXE"
 msgstr ""
 
@@ -5076,7 +5082,7 @@ msgid "Flat"
 msgstr ""
 
 #. Download format filter: Linux Flatpak bundle
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Flatpak"
 msgstr ""
 
@@ -7402,8 +7408,8 @@ msgstr "僅正式版本"
 #. Answer to “How did it run?”: it runs poorly, with major issues
 #. Verdict filter: most players said it runs poorly, with major issues
 #. Verdict on an app: most players said it runs poorly, with major issues
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Major issues"
@@ -7553,8 +7559,8 @@ msgstr "最小化"
 #. Answer to “How did it run?”: it runs well, with minor issues
 #. Verdict filter: most players said it runs well, with minor issues
 #. Verdict on an app: most players said it runs well, with minor issues
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Minor issues"
@@ -7611,6 +7617,11 @@ msgstr "可瀏覽的模組"
 msgid "More"
 msgstr "更多"
 
+#. Top bar overflow button shown when more buttons are enabled than fit in the current window width
+#: ../../apps/launcher/src/App.tsx
+msgid "More buttons"
+msgstr ""
+
 #. A shelf at the foot of an app's page: the best rated apps for other games on its console
 #: ../ui/src/discover.tsx
 msgid "More like this"
@@ -7631,6 +7642,11 @@ msgstr "更多播放清單"
 #: ../../apps/launcher/src/tab-scroller.tsx
 msgid "More tabs"
 msgstr "更多分頁"
+
+#. Accessible label for the overflow menu opened by the top bar's More button
+#: ../../apps/launcher/src/top-bar-buttons.tsx
+msgid "More top bar buttons"
+msgstr ""
 
 #. Picks a playlist that isn't among the tabs
 #: ../../apps/launcher/src/library.tsx
@@ -7854,7 +7870,7 @@ msgid "Moving…"
 msgstr "正在移動 →"
 
 #. Download format filter: Windows .msi installer package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "MSI"
 msgstr ""
 
@@ -8561,7 +8577,7 @@ msgstr "尚未遊玩"
 msgid "Not rated"
 msgstr ""
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/index.tsx
 msgid "Not rated yet"
 msgstr "尚未評分"
@@ -9412,7 +9428,10 @@ msgid "Player feedback"
 msgstr "玩家反饋"
 
 #. Catalog filter for what players say about an app
+#. Catalog filter for what players say about an app
+#. Catalog filter for what players say about an app
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Player reports"
 msgstr ""
 
@@ -10660,8 +10679,8 @@ msgstr ""
 msgid "Run with"
 msgstr "使用以下方式執行"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Runs great"
@@ -11601,6 +11620,7 @@ msgstr ""
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/setup.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Sign in"
 msgstr "登入"
 
@@ -13222,6 +13242,7 @@ msgstr ""
 msgid "Top bar menu"
 msgstr ""
 
+#. Menu item: opens Settings at the Top Bar section
 #. Menu item: opens Settings at the Top Bar section
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Top bar settings"

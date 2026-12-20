@@ -77,9 +77,37 @@ test("a playlist's words match apps whose name or games have them all", () => {
 });
 
 test("a playlist's words and icon stay on this device when the account's copy of it arrives", () => {
-  const local = [{ key: "z", name: "Zelda", tags: [], consoles: [], search: "zelda", icon: "entry_a", order: 0, account: "me" }];
+  const local = [
+    {
+      key: "z",
+      name: "Zelda",
+      tags: [],
+      consoles: [],
+      search: "zelda",
+      icon: "entry_a",
+      verdicts: ["runs" as const],
+      formats: ["flatpak" as const],
+      order: 0,
+      account: "me",
+    },
+  ];
   const [playlist] = applyServerCollections(local, [{ key: "z", name: "Zelda games", tags: [], consoles: [], apps: [], order: 0, removed: false, updatedAt: 2 }], "me");
-  expect(playlist).toMatchObject({ name: "Zelda games", search: "zelda", icon: "entry_a" });
+  expect(playlist).toMatchObject({ name: "Zelda games", search: "zelda", icon: "entry_a", verdicts: ["runs"], formats: ["flatpak"] });
+});
+
+test("a playlist's player reports and download format filters match catalog apps locally", () => {
+  const flatpakGreat = { tags: [], consoles: [], installed: false, verdict: "runs" as const, releaseFormats: ["archive" as const, "flatpak" as const] };
+  const exeBroken = { tags: [], consoles: [], installed: false, verdict: "broken" as const, releaseFormats: ["exe" as const] };
+  const customApp = { tags: [], consoles: [], installed: true };
+  expect(hasFilters({ tags: [], consoles: [], verdicts: ["runs"] })).toBe(true);
+  expect(hasFilters({ tags: [], consoles: [], formats: ["flatpak"] })).toBe(true);
+  expect(inCollection({ tags: [], consoles: [], verdicts: ["runs"] }, flatpakGreat)).toBe(true);
+  expect(inCollection({ tags: [], consoles: [], verdicts: ["runs"] }, exeBroken)).toBe(false);
+  expect(inCollection({ tags: [], consoles: [], verdicts: ["runs"] }, customApp)).toBe(false);
+  expect(inCollection({ tags: [], consoles: [], formats: ["flatpak", "appimage"] }, flatpakGreat)).toBe(true);
+  expect(inCollection({ tags: [], consoles: [], formats: ["flatpak", "appimage"] }, exeBroken)).toBe(false);
+  expect(inCollection({ tags: [], consoles: [], formats: ["flatpak"] }, customApp)).toBe(false);
+  expect(inCollection({ tags: [], consoles: [], verdicts: ["runs"], formats: ["exe"] }, flatpakGreat)).toBe(false);
 });
 
 test("a playlist's Managed by holds the apps this computer says the player, or Quiver, looks after", () => {

@@ -31,19 +31,31 @@ const searches = () =>
 test("typing a word asks for one search, 24 apps a page, its next page once the player scrolls, and Show more each next page once", async () => {
   await page.getByRole("button", { name: "Discover" }).first().click();
   const before = searches().length;
-  // A key every 40 ms, as quick typing goes: the search waits till the typing stops.
-  await page.getByRole("textbox", { name: "Search the catalog" }).pressSequentially("app", { delay: 40 });
-  await s.until(() => searches().length > before);
+  // A key every 40 ms, as quick typing goes: the search waits till the typing stops. Typed in the page, on its own
+  // timers: sent a key at a time from here, a busy runner left more than the search's wait between two of them, and
+  // the app rightly searched for "a" first.
+  await page.getByRole("textbox", { name: "Search the catalog" }).evaluate(async (box, text) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    box.focus();
+    for (const key of text) {
+      set.call(box, box.value + key);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 40));
+    }
+  }, "app");
   const cards = page.locator("article[data-slug]");
   const more = page.getByRole("button", { name: "Show more" });
   // Not the second page by itself, though Show more is near the screen under the first: only once the player scrolls.
-  await more.waitFor();
+  // Read once the search's first page is drawn (only apps named so: till it answers, the grid is the whole catalog's).
+  await s.until(async () => (await more.count()) && (await cards.evaluateAll((all) => all.length && all.every((a) => a.dataset.slug.startsWith("app-")))));
   await page.waitForTimeout(500);
   assert.equal(await cards.count(), 24, "only the first page, till the player scrolls");
   assert.equal(searches().length - before, 1, "one search, no second page yet");
   await page.evaluate(() => document.querySelector(".shell > main").scrollBy(0, 40));
-  await s.until(async () => (await cards.count()) === 48);
-  await more.click();
+  await s.until(async () => (await cards.count()) === 48 && !(await page.locator(".more .spinner").count()));
+  // Pressed where it is: a click scrolls it into view first, which brings it near the screen, so it pressed itself and
+  // was gone (its page asked for) before the click came.
+  await more.dispatchEvent("click");
   await s.until(async () => (await cards.count()) >= 60 && !(await more.count()) && !(await page.locator(".more .spinner").count()));
   const asked = searches().slice(before);
   assert.ok(asked.every((p) => p.get("search") === "app" && p.get("limit") === "24"), "24 apps a page, for the whole word");

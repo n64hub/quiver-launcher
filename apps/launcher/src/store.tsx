@@ -2718,8 +2718,10 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           for (const item of cached) if (!renamedIds.has(item.id)) pending.delete(item.id);
           if (renamed.length) void fetchApps(renamed);
         })
+        // Unread, the apps keep what they had: asking each one's details instead would be a burst of hundreds at the
+        // moment the site is already failing. They're looked at again with the next two-hourly refresh.
         .catch(() => {
-          if (live) void fetchApps(cached);
+          if (live) for (const item of cached) pending.delete(item.id);
         });
     } else if (cached.length) {
       void fetchApps(cached);

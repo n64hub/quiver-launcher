@@ -1542,6 +1542,7 @@ msgid "Account"
 msgstr "Account"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Account: {name}"
 msgstr "Account: {name}"
 
@@ -2054,10 +2055,12 @@ msgid "Any AI use"
 msgstr "Any AI use"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Any format"
 msgstr "Any format"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Any player reports"
 msgstr "Any player reports"
 
@@ -2090,7 +2093,7 @@ msgid "Anything the next player should know? (optional)"
 msgstr "Anything the next player should know? (optional)"
 
 #. Download format filter: Android .apk package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "APK"
 msgstr "APK"
 
@@ -2151,7 +2154,7 @@ msgid "appearance dark mode light mode colors"
 msgstr "appearance dark mode light mode colors"
 
 #. Download format filter: Linux AppImage package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "AppImage"
 msgstr "AppImage"
 
@@ -2291,7 +2294,7 @@ msgid "Apps you install from now on are kept as they install. Check now keeps th
 msgstr "Apps you install from now on are kept as they install. Check now keeps the version you have installed of every app."
 
 #. Download format filter: compressed archive files
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Archive (.zip, .7z, .tar)"
 msgstr "Archive (.zip, .7z, .tar)"
 
@@ -4515,12 +4518,12 @@ msgid "Divider"
 msgstr "Divider"
 
 #. Download format filter: macOS .dmg disk image
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "DMG"
 msgstr "DMG"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Doesn't run"
@@ -4587,9 +4590,12 @@ msgid "Download failed"
 msgstr "Download failed"
 
 #. Catalog filter for the file formats an app's releases provide
+#. Catalog filter for the file formats an app's releases provide
+#. Catalog filter for the file formats an app's releases provide
 #. The kind of file a Linux app installs from: an archive, an AppImage or a Flatpak bundle
 #: ../../apps/launcher/src/app-files.tsx
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Download format"
 msgstr "Download format"
 
@@ -4895,7 +4901,7 @@ msgid "Evidence"
 msgstr "Evidence"
 
 #. Download format filter: Windows .exe executable or installer
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "EXE"
 msgstr "EXE"
 
@@ -5075,7 +5081,7 @@ msgid "Flat"
 msgstr "Flat"
 
 #. Download format filter: Linux Flatpak bundle
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Flatpak"
 msgstr "Flatpak"
 
@@ -7401,8 +7407,8 @@ msgstr "Main releases only"
 #. Answer to “How did it run?”: it runs poorly, with major issues
 #. Verdict filter: most players said it runs poorly, with major issues
 #. Verdict on an app: most players said it runs poorly, with major issues
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Major issues"
@@ -7552,8 +7558,8 @@ msgstr "Minimize"
 #. Answer to “How did it run?”: it runs well, with minor issues
 #. Verdict filter: most players said it runs well, with minor issues
 #. Verdict on an app: most players said it runs well, with minor issues
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Minor issues"
@@ -7610,6 +7616,11 @@ msgstr "Mods to browse"
 msgid "More"
 msgstr "More"
 
+#. Top bar overflow button shown when more buttons are enabled than fit in the current window width
+#: ../../apps/launcher/src/App.tsx
+msgid "More buttons"
+msgstr "More buttons"
+
 #. A shelf at the foot of an app's page: the best rated apps for other games on its console
 #: ../ui/src/discover.tsx
 msgid "More like this"
@@ -7630,6 +7641,11 @@ msgstr "More playlists"
 #: ../../apps/launcher/src/tab-scroller.tsx
 msgid "More tabs"
 msgstr "More tabs"
+
+#. Accessible label for the overflow menu opened by the top bar's More button
+#: ../../apps/launcher/src/top-bar-buttons.tsx
+msgid "More top bar buttons"
+msgstr "More top bar buttons"
 
 #. Picks a playlist that isn't among the tabs
 #: ../../apps/launcher/src/library.tsx
@@ -7853,7 +7869,7 @@ msgid "Moving…"
 msgstr "Moving…"
 
 #. Download format filter: Windows .msi installer package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "MSI"
 msgstr "MSI"
 
@@ -8560,7 +8576,7 @@ msgstr "Not played yet"
 msgid "Not rated"
 msgstr "Not rated"
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/index.tsx
 msgid "Not rated yet"
 msgstr "Not rated yet"
@@ -9411,7 +9427,10 @@ msgid "Player feedback"
 msgstr "Player feedback"
 
 #. Catalog filter for what players say about an app
+#. Catalog filter for what players say about an app
+#. Catalog filter for what players say about an app
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Player reports"
 msgstr "Player reports"
 
@@ -10659,8 +10678,8 @@ msgstr "Run Windows apps on this computer"
 msgid "Run with"
 msgstr "Run with"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Runs great"
@@ -11600,6 +11619,7 @@ msgstr "Side"
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/setup.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -13221,6 +13241,7 @@ msgstr "Top Bar"
 msgid "Top bar menu"
 msgstr "Top bar menu"
 
+#. Menu item: opens Settings at the Top Bar section
 #. Menu item: opens Settings at the Top Bar section
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Top bar settings"
