@@ -1,6 +1,7 @@
 /**
  * Searching Browse's catalog: a word typed quickly is one search, not one per key, and its results come 24 at a time
- * (a page as the site's catalog has), with Show more bringing the next 24.
+ * (a page as the site's catalog has), with Show more bringing the next 24: once the player scrolls, not by itself
+ * as the first page is drawn.
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -27,7 +28,7 @@ const searches = () =>
     .filter((u) => u.pathname === "/api/v1/apps" && u.searchParams.has("search"))
     .map((u) => u.searchParams);
 
-test("typing a word asks for one search, 24 apps a page, and Show more each next page once", async () => {
+test("typing a word asks for one search, 24 apps a page, its next page once the player scrolls, and Show more each next page once", async () => {
   await page.getByRole("button", { name: "Discover" }).first().click();
   const before = searches().length;
   // A key every 40 ms, as quick typing goes: the search waits till the typing stops. Typed in the page, on its own
@@ -44,9 +45,13 @@ test("typing a word asks for one search, 24 apps a page, and Show more each next
   }, "app");
   const cards = page.locator("article[data-slug]");
   const more = page.getByRole("button", { name: "Show more" });
-  // The second page comes by itself, as Show more is near the screen under the first. Counted once it is asked for:
-  // till the search answers, the grid shows the whole catalog's first two pages, 48 cards too.
-  await s.until(() => searches().length >= before + 2);
+  // Not the second page by itself, though Show more is near the screen under the first: only once the player scrolls.
+  // Read once the search's first page is drawn (only apps named so: till it answers, the grid is the whole catalog's).
+  await s.until(async () => (await more.count()) && (await cards.evaluateAll((all) => all.length && all.every((a) => a.dataset.slug.startsWith("app-")))));
+  await page.waitForTimeout(500);
+  assert.equal(await cards.count(), 24, "only the first page, till the player scrolls");
+  assert.equal(searches().length - before, 1, "one search, no second page yet");
+  await page.evaluate(() => document.querySelector(".shell > main").scrollBy(0, 40));
   await s.until(async () => (await cards.count()) === 48 && !(await page.locator(".more .spinner").count()));
   // Pressed where it is: a click scrolls it into view first, which brings it near the screen, so it pressed itself and
   // was gone (its page asked for) before the click came.
@@ -76,8 +81,13 @@ test("an app that comes again on the next page, as one moved in the order betwee
     await route.fulfill({ response, json: { ...body, items: [again, ...body.items] } });
   });
   try {
+    const asked = searches().length;
     await page.getByRole("textbox", { name: "Search the catalog" }).fill("app");
     const cards = page.locator("article[data-slug]");
+    // Scrolled once the search's first page is in, for its second (a click on Show more scrolls it to the screen too,
+    // which asks for the page first, and the button is gone by the time it's clicked).
+    await s.until(async () => searches().length > asked && (await cards.count()) === 24 && (await page.locator(".more button").count()));
+    await page.evaluate(() => document.querySelector(".shell > main").scrollBy(0, 40));
     await s.until(() => again);
     await s.until(async () => (await cards.count()) > 24);
     await page.waitForTimeout(300);

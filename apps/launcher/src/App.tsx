@@ -1653,7 +1653,7 @@ function BrowsePage({
               <span className="spinner" />
             </div>
           ) : (
-            last && !last.isDone && <ShowMore onMore={() => load(last.nextCursor)} />
+            last && !last.isDone && <ShowMore onMore={() => load(last.nextCursor)} untilScrolled={pages.length === 1} />
           )}
         </>
       )}
@@ -1665,20 +1665,56 @@ function BrowsePage({
  * The catalog's Show more, which presses itself as it nears the screen, so
  * scrolling to the end goes on through the catalog. Each page's comes anew
  * (the spinner's in its place meanwhile), so one still near asks again.
+ *
+ * Under a list's first page alone (`untilScrolled`), only once the player
+ * scrolls the list down (the keys or a stick going down the cards scroll it
+ * too), or presses it: a first page is short enough that Show more was near
+ * as soon as it was drawn, so the next page was asked for before anybody
+ * looked at the first.
  */
-function ShowMore({ onMore }: { onMore: () => void }) {
+function ShowMore({ onMore, untilScrolled }: { onMore: () => void; untilScrolled: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const more = useRef(onMore);
   more.current = onMore;
   useEffect(() => {
+    const area = pageArea();
+    let near = false;
+    let scrolled = !untilScrolled;
+    const ask = () => near && scrolled && more.current();
     // Hidden under a page, it isn't near the screen. Near the part of the page that scrolls, which is what the margin
     // is round: round the window, the page's own edge cut it off, so the next page was asked for only once Show more
     // was on the screen, and a stick scrolling down stopped at it each time till it came. Two screens ahead: at a held
     // stick's fastest, most of a second for the next page to come and be drawn.
-    const near = new IntersectionObserver(([seen]) => seen.isIntersecting && more.current(), { root: pageArea(), rootMargin: "0px 0px 200% 0px" });
-    near.observe(ref.current!);
-    return () => near.disconnect();
-  }, []);
+    const seen = new IntersectionObserver(
+      ([at]) => {
+        near = at.isIntersecting;
+        ask();
+      },
+      { root: area, rootMargin: "0px 0px 200% 0px" },
+    );
+    seen.observe(ref.current!);
+    // Down, from where the list last was, with the list on the screen: the same scroller has a page over Browse, or
+    // the library, while this one is out of the page (it has no boxes then), so where it was is only known again from
+    // the first scroll once it's back (the way back puts back where the list was, or cuts the other's down to it).
+    const shown = () => Boolean(ref.current?.getClientRects().length);
+    let was = shown() ? area.scrollTop : null;
+    // Already scrolled to the end, as a long list's new, shorter first page leaves the player who was far down it:
+    // there's no scrolling down further to wait for.
+    if (was && was + area.clientHeight >= area.scrollHeight - 1) scrolled = true;
+    const onScroll = () => {
+      const from = was;
+      was = shown() ? area.scrollTop : null;
+      if (from === null || was === null || was <= from) return;
+      scrolled = true;
+      area.removeEventListener("scroll", onScroll);
+      ask();
+    };
+    if (!scrolled) area.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      seen.disconnect();
+      area.removeEventListener("scroll", onScroll);
+    };
+  }, [untilScrolled]);
   return (
     <div className="more flex justify-center p-6" ref={ref}>
       <button className={BTN_SECONDARY} onClick={onMore}>
