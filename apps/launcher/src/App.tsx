@@ -990,6 +990,10 @@ function BrowsePage({
     setFilters(next);
   };
   const [pages, setPages] = useState<Page<Entry>[]>(() => remembered?.pages ?? []);
+  // The search and filters (gridKey) the pages are the list of. Their cursor is good only for those: as a filter or the
+  // sort changes, a render has the new ones before their first page is even asked for, and the site refuses a next
+  // page asked for with the last list's cursor and the new filters.
+  const [pagesFor, setPagesFor] = useState(() => (remembered ? gridKey(filters, search) : null));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!remembered);
   // Refresh's own first page on its way: its icon turns meanwhile.
@@ -1025,6 +1029,7 @@ function BrowsePage({
     // of the last one's list (its Show more) goes with it.
     if (cursor) startTransition(start);
     else start();
+    const key = gridKey(filters, query);
     client
       // A search orders by relevance.
       .apps({ ...filters, platforms, search: query, sort: searching ? undefined : filters.sort, cursor, fresh, limit: BROWSE_PAGE })
@@ -1039,6 +1044,7 @@ function BrowsePage({
           setOwned((o) => new Set([...(cursor ? o : []), ...left]));
           // Less any app an earlier page has: a first page from the CDN's file can be some minutes older than the
           // site's next one, and an app whose rating or update moved since comes on both.
+          setPagesFor(key);
           setPages((p) => {
             if (!cursor) return [page];
             const shown = new Set(p.flatMap((q) => q.items.map((e) => e.id)));
@@ -1068,7 +1074,7 @@ function BrowsePage({
   }, [query, JSON.stringify(filters), client]); // eslint-disable-line react-hooks/exhaustive-deps
   // Kept for the next time Browse opens, once a page is in.
   useEffect(() => {
-    if (!loading && !error && pages.length) keepGrid(gridKey(filters, query), pages, owned);
+    if (!loading && !error && pagesFor) keepGrid(pagesFor, pages, owned);
   }, [pages, owned, loading, error]); // eslint-disable-line react-hooks/exhaustive-deps
   // As on the website: games whose titles match the search, above the apps, whatever the filters.
   useEffect(() => {
@@ -1180,7 +1186,8 @@ function BrowsePage({
   const hiddenLeft = hiddenView === "hide" ? shown({ view: "show" }).length - entries.length : 0;
   // Only hidden apps has those in the library whichever way this is, so it offers nothing there.
   const mine = showOwned && hiddenView !== "only" ? entries.filter((e) => inLibrary.has(e.id)).length : 0;
-  const last = only ? undefined : pages.at(-1);
+  // No next page of the last list's for new filters.
+  const last = only || pagesFor !== gridKey(filters, query) ? undefined : pages.at(-1);
   const waiting = only ? !hiddenApps && !error : loading;
   // The same search, filters and order asked for again: apps added or updated since show without retyping the search.
   const refresh = () => (only ? (setHiddenApps(null), setReloads((n) => n + 1)) : load(null, true));

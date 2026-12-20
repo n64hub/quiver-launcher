@@ -160,6 +160,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   ];
   const brands = Object.fromEntries(CONSOLES.map((c) => [c.id, c.brand]));
   const catalogQueries = [];
+  /** Each catalog:list cursor handed out, after the query it came from. */
+  const listCursors = new Set();
   /** Every catalog API request's path and query, oldest first. */
   const apiRequests = [];
   /** What a test adds to an app's details (catalog:detail), by slug. */
@@ -259,7 +261,14 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       const made = (e) => [a.maker, ...(a.makers ?? [])].filter(Boolean).some((m) => e.consoles.some((c) => brands[c] === m));
       const anySystem = a.consoles || a.makers;
       const items = entries.filter((e) => e.name.toLowerCase().includes(search) && (!a.console || e.consoles.includes(a.console)) && (!a.maker || made(e)) && (!anySystem || (a.consoles ?? []).some((c) => e.consoles.includes(c)) || made(e)) && (!a.platforms || a.platforms.some((o) => e.supportedOS?.includes(o))) && (!a.setup || e.launcher?.setupFiles?.length));
-      return page(items.map(withVersion), a.paginationOpts);
+      // A cursor belongs to the query it came from, as Convex's do: one sent with other filters or another sort is
+      // refused.
+      const { paginationOpts, ...query } = a;
+      const asked = JSON.stringify(Object.entries(query).sort());
+      if (paginationOpts.cursor && !listCursors.has(`${asked} ${paginationOpts.cursor}`)) throw new Error("InvalidCursor: cursor is from a different query");
+      const listed = page(items.map(withVersion), paginationOpts);
+      listCursors.add(`${asked} ${listed.continueCursor}`);
+      return listed;
     },
     "catalog:detail": ({ slug }) => {
       const found = entries.find((e) => e.slug === slug);
