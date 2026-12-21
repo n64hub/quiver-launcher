@@ -1123,7 +1123,8 @@ function BrowsePage({
   const [games, setGames] = useState<GameMatch[]>([]);
   // The search whose games are in.
   const [gamesFor, setGamesFor] = useState<string | null>(null);
-  const query = useDebounced(search, 450);
+  // Searches are answered at the edge (the site's D1 index), so a short pause keeps results in step with typing.
+  const query = useDebounced(search, 150);
   const searching = Boolean(query.trim());
   // Only the newest request's answer is shown: an older one can arrive after it.
   const latest = useRef(0);
